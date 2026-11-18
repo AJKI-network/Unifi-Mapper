@@ -28,12 +28,19 @@ An interactive Python tool and local web application for mapping, documenting, p
 | `html_renderer.py` | Generates the standalone interactive HTML/SVG/CSS/JS application. |
 | `.env.example` | Sample environment variable configuration. |
 | `requirements.txt` | Python dependencies (`requests`, `urllib3`, `python-dotenv`). |
+| `Dockerfile` | Container image definition (`python:3.11-slim`, binds `0.0.0.0:8765`). |
+| `docker-compose.yml` | Docker Compose service configuration for running the Web UI. |
+| `.dockerignore` | Excludes local `.git`, `.env`, caches, and generated files from Docker builds. |
 
 ---
 
 ## Setup & Installation
 
-1. **Clone the repository and install dependencies:**
+You can run this tool either **directly with Python (no Docker required)** or **inside Docker**.
+
+### Option A: Local Python Setup (Without Docker)
+
+1. **Install Python dependencies:**
    ```bash
    python3 -m pip install -r requirements.txt
    ```
@@ -58,6 +65,32 @@ An interactive Python tool and local web application for mapping, documenting, p
    UNIFI_VERIFY_SSL=false
    ```
 
+3. **Run the Web UI locally:**
+   ```bash
+   python3 unifi_mapper.py --serve --open
+   ```
+
+### Option B: Docker Setup
+
+1. **Build and run with Docker:**
+   ```bash
+   docker build -t unifi-mapper .
+   docker run -d --name unifi-mapper -p 8765:8765 unifi-mapper
+   ```
+   *(Or pass `--env-file .env` if you configured a `.env` file.)*
+
+2. **Or use Docker Compose:**
+   ```bash
+   docker compose up -d
+   ```
+
+3. **Open in your browser:** **http://127.0.0.1:8765**
+
+   You can also pass any CLI flags directly to the container:
+   ```bash
+   docker run --rm unifi-mapper --demo --list-vlans --list-port-profiles
+   ```
+
 ---
 
 ## Usage
@@ -70,6 +103,23 @@ python3 unifi_mapper.py --serve --open
 To start on a custom port or pre-load demo data:
 ```bash
 python3 unifi_mapper.py --serve --port 8765 --demo --open
+```
+
+### Docker
+Run the web UI in a container (binds `0.0.0.0:8765` via `UNIFI_BIND_HOST=0.0.0.0`):
+
+```bash
+# Build and run with Docker
+docker build -t unifi-mapper .
+docker run -d --name unifi-mapper -p 8765:8765 unifi-mapper
+
+# Or with Docker Compose
+docker compose up -d
+```
+
+Then open **http://127.0.0.1:8765** in your browser. You can also pass any CLI flags directly to the container:
+```bash
+docker run --rm unifi-mapper --demo --list-vlans --list-port-profiles
 ```
 
 ### 2. Fetch & Map a Live Controller (CLI)

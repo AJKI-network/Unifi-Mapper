@@ -87,8 +87,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--port",
         type=int,
-        default=8765,
+        default=int(os.getenv("UNIFI_PORT", "8765")),
         help="Local web server port when using --serve (default: 8765).",
+    )
+    parser.add_argument(
+        "--bind",
+        default=os.getenv("UNIFI_BIND_HOST", "127.0.0.1"),
+        help="Bind address for --serve (default: 127.0.0.1; use 0.0.0.0 in Docker).",
     )
     parser.add_argument(
         "--from-json",
@@ -270,6 +275,7 @@ def run_live_server(
     port: int,
     auto_open: bool,
     initial_raw_data: Dict[str, Any] | None = None,
+    bind_host: str = "127.0.0.1",
 ) -> None:
     logger = logging.getLogger("unifi_mapper")
     server_state: Dict[str, Any] = {
@@ -392,8 +398,8 @@ def run_live_server(
         def log_message(self, fmt: str, *args: Any) -> None:
             logger.debug(fmt, *args)
 
-    url = f"http://127.0.0.1:{port}"
-    server = HTTPServer(("127.0.0.1", port), MapRequestHandler)
+    url = f"http://{bind_host}:{port}"
+    server = HTTPServer((bind_host, port), MapRequestHandler)
     logger.info("Live UniFi VLAN Map UI running at %s (Press Ctrl+C to stop)", url)
     if auto_open:
         webbrowser.open(url)
@@ -608,7 +614,13 @@ def main() -> int:
             return 4
 
     if args.serve:
-        run_live_server(output_path, args.port, args.open, initial_raw_data=raw_data)
+        run_live_server(
+            output_path,
+            args.port,
+            args.open,
+            initial_raw_data=raw_data,
+            bind_host=args.bind,
+        )
     elif args.open:
         webbrowser.open(f"file://{output_path}")
 

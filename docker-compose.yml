@@ -1,0 +1,13 @@
+services:
+  unifi-mapper:
+    build: .
+    container_name: unifi-mapper
+    ports:
+      - "8765:8765"
+    environment:
+      - UNIFI_BIND_HOST=0.0.0.0
+      - UNIFI_PORT=8765
+    # Optional: uncomment to load credentials/settings from .env
+    # env_file:
+    #   - .env
+    restart: unless-stopped

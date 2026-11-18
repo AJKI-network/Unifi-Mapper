@@ -1,0 +1,9 @@
+.git
+.gitignore
+.env
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+unifi_network_map.html
+sample_topology.json
