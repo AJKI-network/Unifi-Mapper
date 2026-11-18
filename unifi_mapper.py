@@ -29,8 +29,10 @@ from unifi_provisioner import (
     DEFAULT_SYNC_SECTIONS,
     StackProvisioner,
     build_raw_from_template,
+    check_compatibility,
     export_config_template,
     generate_starter_template,
+    print_compatibility_report,
     print_port_profiles_table,
     print_sync_report,
     print_vlans_table,
@@ -163,6 +165,11 @@ def parse_args() -> argparse.Namespace:
         "--dry-run",
         action="store_true",
         help="Preview stack provisioning changes without writing to the target controller.",
+    )
+    parser.add_argument(
+        "--check-compatibility",
+        action="store_true",
+        help="Run a hardware & controller compatibility check between source and target without writing.",
     )
     parser.add_argument(
         "--export-sync-report",
@@ -392,6 +399,43 @@ def run_live_server(
                     self._send_json(200, report)
                 except Exception as exc:
                     self._send_json(400, {"error": str(exc)})
+            elif self.path == "/api/check-compatibility":
+                length = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(length).decode("utf-8", errors="replace")
+                try:
+                    data = json.loads(body) if body else {}
+                    target_host = data.get("target_host", "").strip()
+                    target_site = data.get("target_site", "default").strip() or "default"
+                    auth_type = data.get("auth_type", "login")
+                    api_key = data.get("api_key", "").strip() if auth_type == "apikey" else None
+                    username = data.get("username", "").strip() if auth_type == "login" else None
+                    password = data.get("password", "") if auth_type == "login" else None
+                    device_map = data.get("device_map") if isinstance(data.get("device_map"), dict) else None
+                    template = data.get("template")
+
+                    if target_host:
+                        target_client = UniFiClient(
+                            host=target_host,
+                            site=target_site,
+                            api_key=api_key,
+                            username=username,
+                            password=password,
+                            verify_ssl=bool(data.get("verify_ssl", False)),
+                        )
+                        target_client.authenticate()
+                        target_raw = target_client.fetch_all()
+                    else:
+                        target_raw = server_state["raw_data"]
+
+                    if isinstance(template, dict):
+                        source_raw = build_raw_from_template(template, existing_raw=target_raw)
+                    else:
+                        source_raw = data.get("source_raw") or server_state["raw_data"]
+
+                    compat = check_compatibility(source_raw, target_raw, device_map=device_map)
+                    self._send_json(200, compat)
+                except Exception as exc:
+                    self._send_json(400, {"error": str(exc)})
             else:
                 self.send_error(404, "Not Found")
 
@@ -595,6 +639,17 @@ def main() -> int:
                 logger.error("Failed to connect to target UniFi OS Console: %s", exc)
                 return 3
 
+        if args.check_compatibility:
+            if target_raw is None and target_client is not None:
+                target_raw = target_client.fetch_all()
+            compat = check_compatibility(raw_data, target_raw or _empty_raw_data(), device_map=device_map)
+            print_compatibility_report(compat)
+            if args.export_sync_report:
+                Path(args.export_sync_report).write_text(
+                    json.dumps(compat, indent=2), encoding="utf-8"
+                )
+            return 0 if compat.get("compatible", True) else 4
+
         provisioner = StackProvisioner(
             source_raw=raw_data,
             target_client=target_client,
@@ -604,6 +659,8 @@ def main() -> int:
             include_sections=sections,
         )
         sync_report = provisioner.sync()
+        if sync_report.get("compatibility"):
+            print_compatibility_report(sync_report["compatibility"])
         print_sync_report(sync_report)
         if args.export_sync_report:
             Path(args.export_sync_report).write_text(

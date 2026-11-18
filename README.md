@@ -13,6 +13,7 @@ An interactive Python tool and local web application for mapping, documenting, p
 - **Config Export & Docs:** Spreadsheet-style review tables for Summary, VLANs, Devices, Port Matrix, WLANs, WAN ISPs, and Clients—with one-click export to **Excel Workbook (`.xls`)**, **Full/Section `.csv`**, **Copy for Sheets (TSV)**, and **Print / PDF**.
 - **Export & Import VLANs:** Export current VLANs to JSON or import VLANs from a `.json` file (supports VLAN arrays, `{ "vlans": [...] }`, templates, or full planned blueprint JSONs).
 - **Stack Cloning & Preconfiguration:** Clone networks, switch port profiles, WiFi SSIDs, firewall/traffic rules, and device `port_overrides` from one UniFi controller to another (with automatic `_id` remapping, `--device-map` support, and `--dry-run` previews)—available via both CLI and the **`Provision / Clone`** modal in the web UI.
+- **Hardware & Controller Compatibility Checker:** Pre-flight checks when migrating between different UniFi controllers or hardware models (validates gateway/Cloud Key parity, per-device port counts, PoE support, SFP+ ports, v2 traffic rules, WLAN passphrases, and Multi-WAN capacity) via `--check-compatibility` or **`Check Compatibility`** in the **`Provision / Clone`** modal.
 - **Collapsible Sidebars:** Both the **VLAN Layers** (left) and **Port & VLAN Inspector** (right) panels can be collapsed to side tabs to maximize canvas space.
 
 ---
@@ -21,7 +22,7 @@ An interactive Python tool and local web application for mapping, documenting, p
 
 | File | Description |
 | :--- | :--- |
-| `unifi_mapper.py` | CLI entry point and built-in local HTTP server (`--serve`) with `/api/connect`, `/api/sync`, `/api/template`, and `/api/starter-template`. |
+| `unifi_mapper.py` | CLI entry point and built-in local HTTP server (`--serve`) with `/api/connect`, `/api/sync`, `/api/check-compatibility`, `/api/template`, and `/api/starter-template`. |
 | `unifi_client.py` | UniFi OS / Network API client (auth via `X-API-KEY` or local admin + `X-CSRF-Token`), read/write endpoints, and `--demo` data generator. |
 | `topology_analyzer.py` | Normalizes raw controller JSON into VLAN layers, per-port permissions, links, and Multi-WAN ISP policies. |
 | `unifi_provisioner.py` | Ordered stack provisioner (`StackProvisioner`), ID remapper, device matcher, and VLAN/port-profile template utilities. |
@@ -162,10 +163,17 @@ python3 unifi_mapper.py \
   --target-host https://192.168.50.1 --target-username admin --target-password 'TARGET_PASS'
 ```
 
-### 5. Clone One UniFi Stack to Another
-Clones in dependency order: `networks` → `port_profiles` → `wlans` → `firewall_rules` → `traffic_rules` → `port_overrides`.
+### 5. Check Compatibility & Clone One UniFi Stack to Another
+Clones in dependency order: `networks` → `port_profiles` → `wlans` → `firewall_rules` → `traffic_rules` → `port_overrides` (and automatically runs a hardware/controller compatibility check).
 
 ```bash
+# Run a pre-flight hardware & controller compatibility check without writing
+python3 unifi_mapper.py \
+  --from-json source_raw.json \
+  --target-host https://192.168.50.1 --target-username admin --target-password 'TGT_PASS' \
+  --device-map device_map.json \
+  --check-compatibility
+
 # Dry-run preview from live source to live target
 python3 unifi_mapper.py \
   --host https://192.168.1.1 --username admin --password 'SRC_PASS' \

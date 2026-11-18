@@ -1823,6 +1823,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         <pre class="provision-report" id="prov-report"></pre>
       </div>
       <div class="modal-footer">
+        <button class="btn-auth" onclick="checkStackCompatibility()">&#x1F6E1; Check Compatibility</button>
         <button class="btn-auth" onclick="submitProvision(true)">&#x1F50D; Dry-Run Preview</button>
         <button class="btn-auth btn-provision" onclick="submitProvision(false)">&#x26A1; Apply Live to Target</button>
       </div>
@@ -4190,6 +4191,72 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       a.download = 'unifi_vlans_port_profiles.json';
       a.click();
       URL.revokeObjectURL(url);
+    }}
+
+    async function checkStackCompatibility() {{
+      const statusEl = document.getElementById('prov-status');
+      const reportEl = document.getElementById('prov-report');
+      const payload = {{
+        target_host: document.getElementById('prov-target-host').value.trim(),
+        target_site: document.getElementById('prov-target-site').value.trim() || 'default',
+        auth_type: document.getElementById('prov-auth-type').value,
+        username: document.getElementById('prov-target-user').value.trim(),
+        password: document.getElementById('prov-target-pass').value,
+        api_key: document.getElementById('prov-target-apikey').value.trim(),
+      }};
+      if (currentProvisionTab === 'template') {{
+        try {{
+          payload.template = JSON.parse(document.getElementById('prov-template-json').value);
+        }} catch (e) {{
+          statusEl.className = 'status-msg error';
+          statusEl.textContent = 'Invalid Template JSON: ' + e.message;
+          return;
+        }}
+      }} else {{
+        const dmTxt = document.getElementById('prov-device-map').value.trim();
+        if (dmTxt) {{
+          try {{ payload.device_map = JSON.parse(dmTxt); }} catch (e) {{
+            statusEl.className = 'status-msg error';
+            statusEl.textContent = 'Invalid Device Map JSON: ' + e.message;
+            return;
+          }}
+        }}
+      }}
+
+      statusEl.className = 'status-msg';
+      statusEl.textContent = 'Running hardware & controller compatibility check...';
+      reportEl.style.display = 'none';
+      try {{
+        const res = await fetch('/api/check-compatibility', {{
+          method: 'POST',
+          headers: {{ 'Content-Type': 'application/json' }},
+          body: JSON.stringify(payload),
+        }});
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Compatibility check failed');
+        const lines = [`[COMPATIBILITY: ${{(data.status || 'unknown').toUpperCase()}}]`];
+        (data.checks || []).forEach(c => lines.push(`  [${{c.status.toUpperCase()}}] ${{c.name}}: ${{c.detail}}`));
+        if ((data.device_comparisons || []).length) {{
+          lines.push('Matched Hardware:');
+          data.device_comparisons.forEach(dc => {{
+            lines.push(`  * ${{dc.source_name}} (${{dc.source_model}}, ${{dc.source_ports}}p) -> ${{dc.target_name}} (${{dc.target_model}}, ${{dc.target_ports}}p) [${{dc.status.toUpperCase()}}]`);
+            (dc.notes || []).forEach(n => lines.push(`      ! ${{n}}`));
+          }});
+        }}
+        if ((data.blocking_issues || []).length) {{
+          lines.push('Blocking Issues:');
+          data.blocking_issues.forEach(b => lines.push(`  x ${{b}}`));
+        }}
+        reportEl.textContent = lines.join('\\n');
+        reportEl.style.display = 'block';
+        statusEl.className = data.compatible ? ((data.warnings || []).length ? 'status-msg' : 'status-msg success') : 'status-msg error';
+        statusEl.textContent = data.compatible
+          ? ((data.warnings || []).length ? 'Compatible with warnings (review below).' : 'Hardware & controller are compatible!')
+          : 'Incompatible configuration detected.';
+      }} catch (err) {{
+        statusEl.className = 'status-msg error';
+        statusEl.textContent = err.message || 'Compatibility check failed. Ensure you started with --serve.';
+      }}
     }}
 
     async function submitProvision(dryRun) {{

@@ -36,6 +36,70 @@ READONLY_KEYS = {
     "setting_preference",
 }
 
+# Known UniFi hardware capability profiles for pre-flight compatibility checks
+HARDWARE_CAPABILITY_PROFILES: Dict[str, Dict[str, Any]] = {
+    "UDMPRO": {"role": "gateway", "ports": 11, "poe": False, "sfp_plus": True, "wifi": False, "label": "UDM-Pro"},
+    "UDMPROMAX": {"role": "gateway", "ports": 11, "poe": False, "sfp_plus": True, "wifi": False, "label": "UDM-Pro-Max"},
+    "UDMSE": {"role": "gateway", "ports": 11, "poe": True, "sfp_plus": True, "wifi": False, "label": "UDM-SE"},
+    "UDM": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": True, "label": "UDM (Base)"},
+    "UDW": {"role": "gateway", "ports": 18, "poe": True, "sfp_plus": True, "wifi": True, "label": "UniFi Dream Wall"},
+    "UCGULTRA": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": False, "label": "UCG-Ultra"},
+    "UCGMAX": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": False, "label": "UCG-Max"},
+    "UCGFIBER": {"role": "gateway", "ports": 7, "poe": True, "sfp_plus": True, "wifi": False, "label": "UCG-Fiber"},
+    "UX": {"role": "gateway", "ports": 2, "poe": False, "sfp_plus": False, "wifi": True, "label": "UniFi Express"},
+    "UXGPRO": {"role": "gateway", "ports": 4, "poe": False, "sfp_plus": True, "wifi": False, "label": "UXG-Pro"},
+    "UXGMAX": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": False, "label": "UXG-Max"},
+    "UXGLITE": {"role": "gateway", "ports": 2, "poe": False, "sfp_plus": False, "wifi": False, "label": "UXG-Lite"},
+    "USG": {"role": "gateway", "ports": 3, "poe": False, "sfp_plus": False, "wifi": False, "label": "USG-3P"},
+    "USGPRO4": {"role": "gateway", "ports": 4, "poe": False, "sfp_plus": False, "wifi": False, "label": "USG-Pro-4"},
+    "USL24P": {"role": "switch", "ports": 26, "poe": True, "sfp_plus": True, "label": "USW-Pro-24-PoE"},
+    "USL48P": {"role": "switch", "ports": 52, "poe": True, "sfp_plus": True, "label": "USW-Pro-48-PoE"},
+    "USL8LP": {"role": "switch", "ports": 10, "poe": True, "sfp_plus": True, "label": "USW-Enterprise-8-PoE"},
+    "US8P60": {"role": "switch", "ports": 8, "poe": True, "sfp_plus": False, "label": "US-8-60W"},
+    "USW16P": {"role": "switch", "ports": 18, "poe": True, "sfp_plus": False, "label": "USW-16-PoE"},
+    "USW24P": {"role": "switch", "ports": 26, "poe": True, "sfp_plus": False, "label": "USW-24-PoE"},
+    "USW24": {"role": "switch", "ports": 26, "poe": False, "sfp_plus": False, "label": "USW-24"},
+    "USWFLEXMINI": {"role": "switch", "ports": 5, "poe": False, "sfp_plus": False, "label": "USW-Flex-Mini"},
+}
+
+
+def _infer_device_capabilities(dev: Dict[str, Any]) -> Dict[str, Any]:
+    """Infers port count, PoE, SFP+, and role from known model table or live port_table."""
+    model = (dev.get("model") or "").upper().replace("-", "")
+    prof = HARDWARE_CAPABILITY_PROFILES.get(model, {})
+    port_table = dev.get("port_table") or []
+    port_count = len(port_table) if port_table else prof.get("ports", 0)
+
+    has_poe = prof.get("poe")
+    if has_poe is None:
+        has_poe = any(p.get("port_poe") or p.get("poe_enable") or p.get("poe_mode") for p in port_table)
+
+    has_sfp = prof.get("sfp_plus")
+    if has_sfp is None:
+        has_sfp = any(
+            "sfp" in str(p.get("media", "")).lower() or (p.get("max_speed") or 0) >= 10000
+            for p in port_table
+        )
+
+    role = prof.get("role") or dev.get("type") or "device"
+    if model.startswith(("UDM", "UCG", "UXG", "USG", "UDW", "UX")):
+        role = "gateway"
+    elif dev.get("type") in ("udm", "ugw", "uxg"):
+        role = "gateway"
+    elif dev.get("type") == "usw":
+        role = "switch"
+    elif dev.get("type") == "uap":
+        role = "ap"
+
+    return {
+        "model": model or "UNKNOWN",
+        "label": prof.get("label") or dev.get("model") or "Unknown",
+        "role": role,
+        "ports": port_count,
+        "poe": bool(has_poe),
+        "sfp_plus": bool(has_sfp),
+    }
+
 
 def _strip_readonly(obj: Dict[str, Any], extra_strip: Optional[Set[str]] = None) -> Dict[str, Any]:
     """Returns a deep copy of obj without controller-owned metadata keys."""
@@ -114,6 +178,12 @@ class StackProvisioner:
             assert self.target_client is not None
             logger.info("Fetching current configuration from target %s...", self.target_client.host)
             target = self.target_client.fetch_all()
+
+        compat = check_compatibility(self.source, target, device_map=self.device_map)
+        self.report["compatibility"] = compat
+        for w in compat.get("warnings", []):
+            if w not in self.report["warnings"]:
+                self.report["warnings"].append(w)
 
         if "networks" in self.sections:
             self._sync_networks(target.get("networks", []))
@@ -806,3 +876,213 @@ def print_port_profiles_table(raw_data: Dict[str, Any]) -> None:
         pid = str(prof.get("_id", "-"))
         print(f" {name:<32} {fwd:<11} {native:<8} {tagged:<16} {excluded:<16} {pid}")
     print("=" * 98 + "\n")
+
+
+def check_compatibility(
+    source_raw: Dict[str, Any],
+    target_raw: Dict[str, Any],
+    device_map: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """
+    Performs a pre-flight hardware & controller compatibility check between a source stack
+    and a target controller/hardware stack (gateways, Cloud Keys, switches, APs, PoE, port counts).
+    """
+    src_devices = source_raw.get("devices", [])
+    tgt_devices = target_raw.get("devices", [])
+    norm_map = {k.lower(): v.lower() for k, v in (device_map or {}).items()}
+
+    checks: List[Dict[str, str]] = []
+    warnings: List[str] = []
+    blocking_issues: List[str] = []
+    device_comparisons: List[Dict[str, Any]] = []
+
+    # 1. Gateway / Controller Role Comparison
+    src_gw = next((d for d in src_devices if _infer_device_capabilities(d)["role"] == "gateway"), None)
+    tgt_gw = next((d for d in tgt_devices if _infer_device_capabilities(d)["role"] == "gateway"), None)
+
+    if src_gw and not tgt_gw:
+        msg = (
+            f"Source has gateway '{src_gw.get('name', src_gw.get('model', 'Gateway'))}' "
+            f"({src_gw.get('model', '?')}), but target has no adopted gateway "
+            "(e.g. standalone Cloud Key / Network Server). Logical VLANs, profiles, SSIDs, and "
+            "rules will transfer, but gateway port_overrides will be skipped."
+        )
+        warnings.append(msg)
+        checks.append({"name": "Gateway / Controller Parity", "status": "warning", "detail": msg})
+    elif src_gw and tgt_gw:
+        sc = _infer_device_capabilities(src_gw)
+        tc = _infer_device_capabilities(tgt_gw)
+        if sc["model"] != tc["model"]:
+            msg = (
+                f"Cross-model gateway migration: {sc['label']} ({sc['ports']} ports) -> "
+                f"{tc['label']} ({tc['ports']} ports). Logical configs are compatible; "
+                "verify gateway port_overrides or map ports manually."
+            )
+            warnings.append(msg)
+            checks.append({"name": "Gateway / Controller Parity", "status": "warning", "detail": msg})
+        else:
+            checks.append({
+                "name": "Gateway / Controller Parity",
+                "status": "ok",
+                "detail": f"Matching gateway model: {tc['label']}",
+            })
+    else:
+        checks.append({
+            "name": "Gateway / Controller Parity",
+            "status": "ok",
+            "detail": "Logical network/VLAN configuration is controller-agnostic.",
+        })
+
+    # 2. Per-Device Port Count, PoE & SFP+ Comparison
+    src_model_counts: Dict[str, int] = {}
+    for d in src_devices:
+        m = (d.get("model") or "").upper()
+        if m:
+            src_model_counts[m] = src_model_counts.get(m, 0) + 1
+    tgt_model_counts: Dict[str, int] = {}
+    for d in tgt_devices:
+        m = (d.get("model") or "").upper()
+        if m:
+            tgt_model_counts[m] = tgt_model_counts.get(m, 0) + 1
+
+    tgt_by_mac = {(d.get("mac") or "").lower(): d for d in tgt_devices if d.get("mac")}
+    tgt_by_name = {(d.get("name") or "").lower(): d for d in tgt_devices if d.get("name")}
+
+    for src_dev in src_devices:
+        src_name = src_dev.get("name") or src_dev.get("mac") or "Unknown"
+        src_mac = (src_dev.get("mac") or "").lower()
+        src_model = (src_dev.get("model") or "").upper()
+        mapped_key = norm_map.get(src_mac) or norm_map.get(src_name.lower())
+
+        tgt_dev = None
+        if mapped_key:
+            tgt_dev = tgt_by_mac.get(mapped_key) or tgt_by_name.get(mapped_key)
+        elif src_name.lower() in tgt_by_name:
+            tgt_dev = tgt_by_name[src_name.lower()]
+        elif src_model and src_model_counts.get(src_model) == 1 and tgt_model_counts.get(src_model) == 1:
+            tgt_dev = next((d for d in tgt_devices if (d.get("model") or "").upper() == src_model), None)
+
+        if not tgt_dev:
+            continue
+
+        sc = _infer_device_capabilities(src_dev)
+        tc = _infer_device_capabilities(tgt_dev)
+        overrides = src_dev.get("port_overrides") or src_dev.get("port_table") or []
+        max_port_idx = max((int(p.get("port_idx") or 0) for p in overrides), default=0)
+        uses_poe = any(
+            p.get("poe_mode") not in (None, "", "off")
+            for p in overrides
+        )
+
+        dev_status = "ok"
+        notes: List[str] = []
+        if tc["ports"] > 0 and max_port_idx > tc["ports"]:
+            dev_status = "warning"
+            note = (
+                f"Source '{src_name}' ({sc['label']}) references port #{max_port_idx}, "
+                f"but target '{tgt_dev.get('name', '?')}' ({tc['label']}) only has {tc['ports']} ports."
+            )
+            notes.append(note)
+            warnings.append(note)
+
+        if uses_poe and not tc["poe"]:
+            dev_status = "warning"
+            note = (
+                f"Source '{src_name}' uses PoE port settings, but target '{tgt_dev.get('name', '?')}' "
+                f"({tc['label']}) does not support PoE."
+            )
+            notes.append(note)
+            warnings.append(note)
+
+        if sc["sfp_plus"] and not tc["sfp_plus"]:
+            dev_status = "warning"
+            note = (
+                f"Source '{src_name}' ({sc['label']}) has SFP+ 10G ports, while target "
+                f"'{tgt_dev.get('name', '?')}' ({tc['label']}) lacks SFP+ ports."
+            )
+            notes.append(note)
+            warnings.append(note)
+
+        device_comparisons.append({
+            "source_name": src_name,
+            "source_model": sc["label"],
+            "source_ports": sc["ports"],
+            "target_name": tgt_dev.get("name") or tgt_dev.get("mac") or "?",
+            "target_model": tc["label"],
+            "target_ports": tc["ports"],
+            "status": dev_status,
+            "notes": notes,
+        })
+
+    # 3. Feature & API Parity Checks
+    if source_raw.get("traffic_rules"):
+        checks.append({
+            "name": "v2 Traffic Rules",
+            "status": "info",
+            "detail": (
+                f"Source has {len(source_raw['traffic_rules'])} v2 traffic rule(s). "
+                "Requires UniFi Network 7.3+ / UniFi OS on target (older Gen1 Cloud Keys may reject v2 rules)."
+            ),
+        })
+
+    non_open_wlans = [
+        w for w in source_raw.get("wlans", [])
+        if w.get("security") not in (None, "open") and not w.get("x_passphrase")
+    ]
+    if non_open_wlans:
+        msg = (
+            f"{len(non_open_wlans)} protected WLAN(s) lack 'x_passphrase' in the source export; "
+            "new SSID creation on target may require supplying WiFi passphrases."
+        )
+        warnings.append(msg)
+        checks.append({"name": "WLAN Passphrases", "status": "warning", "detail": msg})
+
+    # 4. Multi-WAN Capacity Check
+    src_isps = (source_raw.get("wan_config") or {}).get("isps") or []
+    tgt_max_isps = int((target_raw.get("wan_config") or {}).get("max_supported_isps") or 8)
+    if len(src_isps) > tgt_max_isps:
+        msg = f"Source defines {len(src_isps)} WAN ISPs, exceeding target capacity ({tgt_max_isps})."
+        blocking_issues.append(msg)
+        checks.append({"name": "Multi-WAN Capacity", "status": "error", "detail": msg})
+
+    overall = "incompatible" if blocking_issues else ("compatible_with_warnings" if warnings else "compatible")
+    return {
+        "compatible": len(blocking_issues) == 0,
+        "status": overall,
+        "checks": checks,
+        "device_comparisons": device_comparisons,
+        "warnings": warnings,
+        "blocking_issues": blocking_issues,
+    }
+
+
+def print_compatibility_report(compat: Dict[str, Any]) -> None:
+    """Prints a human-readable hardware & controller compatibility report."""
+    status_label = {
+        "compatible": "COMPATIBLE",
+        "compatible_with_warnings": "COMPATIBLE (WITH WARNINGS)",
+        "incompatible": "INCOMPATIBLE",
+    }.get(compat.get("status", ""), "UNKNOWN")
+
+    print("\n" + "=" * 78)
+    print(f" Hardware & Controller Compatibility Check [{status_label}]")
+    print("=" * 78)
+    for chk in compat.get("checks", []):
+        tag = {"ok": "OK", "warning": "WARN", "info": "INFO", "error": "ERR"}.get(chk["status"], "INFO")
+        print(f" [{tag:<4}] {chk['name']}: {chk['detail']}")
+    if compat.get("device_comparisons"):
+        print("-" * 78)
+        print(" Matched Hardware Comparisons:")
+        for dc in compat["device_comparisons"]:
+            print(
+                f"  - {dc['source_name']} ({dc['source_model']}, {dc['source_ports']}p) -> "
+                f"{dc['target_name']} ({dc['target_model']}, {dc['target_ports']}p) [{dc['status'].upper()}]"
+            )
+            for n in dc.get("notes", []):
+                print(f"      ! {n}")
+    if compat.get("blocking_issues"):
+        print("-" * 78)
+        print(" Blocking Issues:")
+        for b in compat["blocking_issues"]:
+            print(f"  x {b}")
+    print("=" * 78 + "\n")
