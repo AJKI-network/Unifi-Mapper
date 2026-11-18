@@ -3852,6 +3852,26 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         ? dev.ports.filter(p => p.port_idx === selectedPortIdx)
         : dev.ports;
 
+      const devThirdParty = (TOPOLOGY.third_party_gear || []).filter(
+        g => (g.uplink_device_mac || '').toLowerCase() === (dev.mac || '').toLowerCase()
+      );
+      const thirdPartyHtml = devThirdParty.length ? `
+        <div class="inspector-section" style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.45); border-radius:8px; padding:10px;">
+          <h3 style="color:#fbbf24; margin-bottom:6px;">&#x1F50C; Detected 3rd-Party Networking Gear (${{devThirdParty.length}})</h3>
+          ${{devThirdParty.map(g => `
+            <div style="font-size:11.5px; margin-bottom:6px; color:var(--text-primary);">
+              <strong>${{escapeHtml(g.name)}}</strong>
+              <span style="color:#fcd34d; font-size:10px;">[${{escapeHtml(g.detection_method)}}]</span>
+              <div style="font-size:10.5px; color:var(--text-secondary);">
+                Port ${{g.uplink_port ?? '?'}} &bull; ${{escapeHtml(g.vendor || '')}}
+                ${{g.ip ? ` &bull; ${{escapeHtml(g.ip)}}` : ''}}
+              </div>
+              <div style="font-size:10px; color:var(--text-muted);">${{escapeHtml(g.notes || '')}}</div>
+            </div>
+          `).join('')}}
+        </div>
+      ` : '';
+
       const portCardsHtml = portsToRender.map(pt => {{
         const nv = pt.native_vlan !== null ? getVlanById(pt.native_vlan) : null;
         const nativeBadge = nv
@@ -4015,6 +4035,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
       body.innerHTML = `
         ${{wanInspectorHtml}}
+        ${{thirdPartyHtml}}
         <div class="inspector-section">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <h3>Interactive Port Faceplate (Click Port to Filter)</h3>
@@ -7997,6 +8018,19 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         c.device_tier || '',
       ]);
 
+      const thirdPartyRows = (TOPOLOGY.third_party_gear || []).map(g => [
+        g.name || '',
+        g.vendor || '',
+        g.detection_method || '',
+        g.ip || '',
+        g.mac || '',
+        g.uplink_device_name || '',
+        g.uplink_port != null ? `Port ${{g.uplink_port}}` : '',
+        g.native_vlan != null ? `VLAN ${{g.native_vlan}}` : '',
+        String(g.downstream_count || 1),
+        g.notes || '',
+      ]);
+
       return [
         {{
           key: 'Summary',
@@ -8039,6 +8073,12 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           title: 'Active Clients',
           headers: ['Client Name', 'IP Address', 'MAC Address', 'Connection', 'VLAN', 'Uplink Device', 'Port / SSID', 'Vendor (OUI)', 'Tier'],
           rows: clientRows,
+        }},
+        {{
+          key: '3rd_Party_Gear',
+          title: 'Detected Non-Ubiquiti Networking Gear',
+          headers: ['Name', 'Vendor / Type', 'Detection Method', 'IP Address', 'MAC Address', 'UniFi Uplink Device', 'UniFi Port', 'Native VLAN', 'Downstream MACs', 'Notes'],
+          rows: thirdPartyRows,
         }},
       ];
     }}

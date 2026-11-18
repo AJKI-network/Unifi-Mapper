@@ -259,6 +259,16 @@ def print_terminal_summary(topology: dict) -> None:
                 f"{isp.get('speed_down_mbps', 0)}/{isp.get('speed_up_mbps', 0)}M | "
                 f"Allow: {vlans_str} ({tiers_str})"
             )
+    tp_gear = topology.get("third_party_gear", [])
+    if tp_gear:
+        print("-" * 78)
+        print(f" Detected Non-Ubiquiti Networking Gear ({len(tp_gear)}):")
+        for g in tp_gear:
+            print(
+                f"  - {g['name'][:26]:<27} [{g['detection_method']}] "
+                f"on {g.get('uplink_device_name', '?')} Port {g.get('uplink_port', '?')} "
+                f"({g.get('vendor', '')})"
+            )
     print("=" * 78 + "\n")
 
 

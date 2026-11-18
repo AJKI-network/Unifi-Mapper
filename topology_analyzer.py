@@ -50,6 +50,7 @@ class TopologyAnalyzer:
         links = self._build_links(devices_normalized, clients_normalized, all_vlan_ids)
         vlan_layers = self._build_vlan_layers(devices_normalized, clients_normalized, links)
         wan_config = self._process_wan_config(devices_normalized, all_vlan_ids)
+        third_party_gear = self._detect_third_party_gear(devices_normalized, clients_normalized)
 
         return {
             "metadata": {
@@ -60,6 +61,7 @@ class TopologyAnalyzer:
                 "total_devices": len(devices_normalized),
                 "total_clients": len(clients_normalized),
                 "total_links": len(links),
+                "total_third_party": len(third_party_gear),
                 "max_supported_isps": wan_config["max_supported_isps"],
                 "configured_isps": len(wan_config["isps"]),
             },
@@ -72,6 +74,7 @@ class TopologyAnalyzer:
             "vlan_layers": vlan_layers,
             "traffic_rules": self.raw.get("traffic_rules", []),
             "wan_config": wan_config,
+            "third_party_gear": third_party_gear,
         }
 
     def _index_networks(self) -> None:
@@ -1084,3 +1087,138 @@ class TopologyAnalyzer:
             }
 
         return layers
+
+    def _detect_third_party_gear(
+        self,
+        devices: List[Dict[str, Any]],
+        clients: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """
+        Passively detects non-Ubiquiti networking gear from UniFi controller telemetry:
+        1. LLDP neighbors (lldp_table) on UniFi switches/gateways whose chassis MAC is not a UniFi device.
+        2. Active clients whose OUI/hostname matches known networking hardware vendors.
+        3. Multi-MAC switch ports (>= 2 wired clients sharing one UniFi port -> inferred unmanaged/3rd-party switch).
+        """
+        NETWORK_VENDOR_KEYWORDS = (
+            "cisco", "aruba", "hewlett", "hpe", "netgear", "tp-link", "tplink",
+            "mikrotik", "juniper", "fortinet", "palo alto", "sophos", "sonicwall",
+            "netgate", "pfsense", "opnsense", "meraki", "ruckus", "cambium",
+            "brocade", "arista", "d-link", "zyxel", "trendnet", "engenius", "watchguard",
+        )
+
+        unifi_macs = {d["mac"].lower() for d in devices if d.get("mac")}
+        dev_by_mac = {d["mac"].lower(): d for d in devices if d.get("mac")}
+        detected: List[Dict[str, Any]] = []
+        seen_keys: Set[str] = set()
+        lldp_ports: Set[Tuple[str, int]] = set()
+
+        # 1. LLDP Neighbors from raw UniFi device telemetry
+        for raw_dev in self.raw.get("devices", []):
+            dev_mac = (raw_dev.get("mac") or "").lower()
+            dev_norm = dev_by_mac.get(dev_mac, {})
+            dev_name = dev_norm.get("name") or raw_dev.get("name") or dev_mac
+            for nbr in raw_dev.get("lldp_table") or []:
+                chassis = (nbr.get("chassis_id") or "").lower()
+                if chassis and chassis in unifi_macs:
+                    continue
+                port_idx = nbr.get("local_port_idx")
+                key = f"lldp:{chassis or nbr.get('local_port_name', '')}:{dev_mac}:{port_idx}"
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                if port_idx is not None:
+                    lldp_ports.add((dev_mac, int(port_idx)))
+                port_obj = next(
+                    (p for p in dev_norm.get("ports", []) if p.get("port_idx") == port_idx),
+                    {},
+                )
+                detected.append({
+                    "id": f"tp_lldp_{len(detected) + 1}",
+                    "name": nbr.get("system_name") or chassis or "LLDP Neighbor",
+                    "vendor": nbr.get("system_desc") or "3rd-Party (LLDP)",
+                    "mac": chassis,
+                    "ip": nbr.get("mgmt_ip") or "",
+                    "detection_method": "lldp",
+                    "uplink_device_mac": dev_mac,
+                    "uplink_device_name": dev_name,
+                    "uplink_port": port_idx,
+                    "remote_port": nbr.get("port_id") or nbr.get("port_desc") or "",
+                    "native_vlan": port_obj.get("native_vlan"),
+                    "tagged_vlans": port_obj.get("tagged_vlans", []),
+                    "downstream_count": 1,
+                    "notes": "Detected via LLDP; internal config requires direct SNMP/SSH/API access.",
+                })
+
+        # 2. Networking Vendor OUI Match in Active Clients
+        for cl in clients:
+            oui = (cl.get("oui") or "").lower()
+            cname = (cl.get("name") or "").lower()
+            if any(k in oui or k in cname for k in NETWORK_VENDOR_KEYWORDS):
+                mac = (cl.get("mac") or "").lower()
+                up_mac = (cl.get("parent_mac") or cl.get("uplink_device_mac") or "").lower()
+                up_port = cl.get("parent_port") if cl.get("parent_port") is not None else cl.get("uplink_port")
+                if up_port is not None and (up_mac, int(up_port)) in lldp_ports:
+                    continue
+                key = f"oui:{mac}"
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                up_dev_name = (dev_by_mac.get(up_mac, {}).get("name") or cl.get("uplink_device_name") or up_mac)
+                detected.append({
+                    "id": f"tp_oui_{len(detected) + 1}",
+                    "name": cl.get("name") or mac,
+                    "vendor": cl.get("oui") or "3rd-Party Networking Vendor",
+                    "mac": mac,
+                    "ip": cl.get("ip") or "",
+                    "detection_method": "oui_vendor",
+                    "uplink_device_mac": up_mac,
+                    "uplink_device_name": up_dev_name,
+                    "uplink_port": up_port,
+                    "remote_port": "",
+                    "native_vlan": cl.get("vlan_id"),
+                    "tagged_vlans": [],
+                    "downstream_count": 1,
+                    "notes": "Matched networking hardware vendor OUI; internal config not visible to UniFi.",
+                })
+
+        # 3. Multi-MAC Switch Port Heuristic (>= 2 wired clients on one UniFi port)
+        port_clients: Dict[Tuple[str, int], List[Dict[str, Any]]] = {}
+        for cl in clients:
+            if not cl.get("is_wired"):
+                continue
+            up_mac = (cl.get("parent_mac") or cl.get("uplink_device_mac") or "").lower()
+            up_port = cl.get("parent_port") if cl.get("parent_port") is not None else cl.get("uplink_port")
+            if not up_mac or up_port is None:
+                continue
+            port_clients.setdefault((up_mac, int(up_port)), []).append(cl)
+
+        for (up_mac, up_port), cl_list in port_clients.items():
+            if len(cl_list) < 2 or (up_mac, up_port) in lldp_ports:
+                continue
+            dev_norm = dev_by_mac.get(up_mac, {})
+            port_obj = next(
+                (p for p in dev_norm.get("ports", []) if p.get("port_idx") == up_port),
+                {},
+            )
+            # Skip if this port is already a known UniFi-to-UniFi uplink
+            if port_obj.get("is_uplink"):
+                continue
+            dev_name = dev_norm.get("name") or up_mac
+            detected.append({
+                "id": f"tp_multimac_{len(detected) + 1}",
+                "name": f"Inferred Switch on {dev_name} Port {up_port}",
+                "vendor": "Unmanaged / 3rd-Party Switch",
+                "mac": "",
+                "ip": "",
+                "detection_method": "multi_mac_port",
+                "uplink_device_mac": up_mac,
+                "uplink_device_name": dev_name,
+                "uplink_port": up_port,
+                "remote_port": "",
+                "native_vlan": port_obj.get("native_vlan"),
+                "tagged_vlans": port_obj.get("tagged_vlans", []),
+                "downstream_count": len(cl_list),
+                "notes": f"{len(cl_list)} wired MACs share this UniFi port (inferred downstream switch).",
+            })
+
+        return detected
