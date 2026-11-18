@@ -1,0 +1,4278 @@
+{
+  "metadata": {
+    "generated_at": "2026-11-15T21:48:38.174600+00:00",
+    "host": "https://192.168.1.1 (Demo Dataset)",
+    "site": "default",
+    "total_vlans": 6,
+    "total_devices": 5,
+    "total_clients": 15,
+    "total_links": 19,
+    "max_supported_isps": 8,
+    "configured_isps": 4
+  },
+  "vlans": [
+    {
+      "id": "net_default_1",
+      "vlan_id": 1,
+      "name": "Default (Mgmt)",
+      "purpose": "corporate",
+      "subnet": "192.168.1.1/24",
+      "dhcp_enabled": true,
+      "dhcp_range": "192.168.1.100 - 192.168.1.254",
+      "domain_name": "mgmt.lan",
+      "isolated": false,
+      "igmp_snooping": true,
+      "color": "#3b82f6"
+    },
+    {
+      "id": "net_corp_10",
+      "vlan_id": 10,
+      "name": "Corporate LAN",
+      "purpose": "corporate",
+      "subnet": "10.10.10.1/24",
+      "dhcp_enabled": true,
+      "dhcp_range": "10.10.10.50 - 10.10.10.240",
+      "domain_name": "corp.lan",
+      "isolated": false,
+      "igmp_snooping": true,
+      "color": "#10b981"
+    },
+    {
+      "id": "net_servers_20",
+      "vlan_id": 20,
+      "name": "Servers & Lab",
+      "purpose": "corporate",
+      "subnet": "10.10.20.1/24",
+      "dhcp_enabled": true,
+      "dhcp_range": "10.10.20.100 - 10.10.20.200",
+      "domain_name": "srv.lan",
+      "isolated": false,
+      "igmp_snooping": true,
+      "color": "#8b5cf6"
+    },
+    {
+      "id": "net_iot_30",
+      "vlan_id": 30,
+      "name": "IoT & Smart Home",
+      "purpose": "corporate",
+      "subnet": "10.10.30.1/24",
+      "dhcp_enabled": true,
+      "dhcp_range": "10.10.30.50 - 10.10.30.250",
+      "domain_name": "iot.lan",
+      "isolated": true,
+      "igmp_snooping": false,
+      "color": "#f59e0b"
+    },
+    {
+      "id": "net_sec_40",
+      "vlan_id": 40,
+      "name": "Security Cameras (Protect)",
+      "purpose": "corporate",
+      "subnet": "10.10.40.1/24",
+      "dhcp_enabled": true,
+      "dhcp_range": "10.10.40.50 - 10.10.40.200",
+      "domain_name": "cam.lan",
+      "isolated": true,
+      "igmp_snooping": false,
+      "color": "#ef4444"
+    },
+    {
+      "id": "net_guest_99",
+      "vlan_id": 99,
+      "name": "Guest Network",
+      "purpose": "guest",
+      "subnet": "172.16.99.1/24",
+      "dhcp_enabled": true,
+      "dhcp_range": "172.16.99.50 - 172.16.99.250",
+      "domain_name": "guest.lan",
+      "isolated": true,
+      "igmp_snooping": false,
+      "color": "#06b6d4"
+    }
+  ],
+  "port_profiles": [
+    {
+      "id": "prof_all",
+      "name": "All (Full Trunk)",
+      "forward": "all",
+      "native_networkconf_id": "net_default_1",
+      "voice_networkconf_id": null,
+      "tagged_vlan_mgmt": null,
+      "tagged_networkconf_ids": [],
+      "excluded_networkconf_ids": [],
+      "poe_mode": null,
+      "op_mode": "switch"
+    },
+    {
+      "id": "prof_ap_trunk",
+      "name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+      "forward": "customize",
+      "native_networkconf_id": "net_default_1",
+      "voice_networkconf_id": null,
+      "tagged_vlan_mgmt": "custom",
+      "tagged_networkconf_ids": [],
+      "excluded_networkconf_ids": [
+        "net_servers_20",
+        "net_sec_40"
+      ],
+      "poe_mode": null,
+      "op_mode": "switch"
+    },
+    {
+      "id": "prof_hypervisor_trunk",
+      "name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+      "forward": "customize",
+      "native_networkconf_id": "net_servers_20",
+      "voice_networkconf_id": "",
+      "tagged_vlan_mgmt": null,
+      "tagged_networkconf_ids": [],
+      "excluded_networkconf_ids": [
+        "net_iot_30",
+        "net_sec_40",
+        "net_guest_99"
+      ],
+      "poe_mode": null,
+      "op_mode": "switch"
+    },
+    {
+      "id": "prof_access_corp",
+      "name": "Corporate Access Only (VLAN 10)",
+      "forward": "native",
+      "native_networkconf_id": "net_corp_10",
+      "voice_networkconf_id": null,
+      "tagged_vlan_mgmt": "block_all",
+      "tagged_networkconf_ids": [],
+      "excluded_networkconf_ids": [],
+      "poe_mode": null,
+      "op_mode": "switch"
+    },
+    {
+      "id": "prof_access_cam",
+      "name": "Camera Access Only (VLAN 40)",
+      "forward": "native",
+      "native_networkconf_id": "net_sec_40",
+      "voice_networkconf_id": null,
+      "tagged_vlan_mgmt": "block_all",
+      "tagged_networkconf_ids": [],
+      "excluded_networkconf_ids": [],
+      "poe_mode": null,
+      "op_mode": "switch"
+    }
+  ],
+  "wlans": [
+    {
+      "id": "wlan_corp",
+      "name": "UniFi-Corp",
+      "enabled": true,
+      "vlan_id": 10,
+      "vlan_name": "Corporate LAN",
+      "security": "wpapsk",
+      "is_guest": false
+    },
+    {
+      "id": "wlan_iot",
+      "name": "UniFi-IoT-2.4G",
+      "enabled": true,
+      "vlan_id": 30,
+      "vlan_name": "IoT & Smart Home",
+      "security": "wpapsk",
+      "is_guest": true
+    },
+    {
+      "id": "wlan_guest",
+      "name": "UniFi-Guest",
+      "enabled": true,
+      "vlan_id": 99,
+      "vlan_name": "Guest Network",
+      "security": "wpapsk",
+      "is_guest": true
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev_udm_pro",
+      "mac": "f4:92:bf:10:00:01",
+      "name": "UDM-Pro-Core",
+      "model": "UDMPRO",
+      "type": "udm",
+      "role": "gateway",
+      "ip": "192.168.1.1",
+      "version": "4.0.21",
+      "online": true,
+      "uplink": {},
+      "ports": [
+        {
+          "port_idx": 1,
+          "name": "Port 1 - Pi-hole DNS",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "Cat6 RJ45 (1000BASE-T)",
+          "throughput_mbps": 45,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 20,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            20
+          ],
+          "blocked_vlans": [
+            1,
+            10,
+            30,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "1": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "10": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "30": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "40": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "99": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "Pi-hole Primary DNS",
+              "ip": "10.10.20.2",
+              "vlan_id": 20
+            }
+          ]
+        },
+        {
+          "port_idx": 2,
+          "name": "Port 2 - UPS Mgmt Card",
+          "enabled": true,
+          "up": true,
+          "speed": 100,
+          "max_speed": 1000,
+          "media": "Cat5e RJ45 (100BASE-TX)",
+          "throughput_mbps": 5,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 1,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            1
+          ],
+          "blocked_vlans": [
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "10": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "20": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "30": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "40": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "99": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+          },
+          "connected_items": []
+        },
+        {
+          "port_idx": 7,
+          "name": "Port 7 - WAN3 (U-LTE-Pro 5G Failover)",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "5G/LTE Cellular PoE WAN3",
+          "throughput_mbps": 5,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_all",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "blocked_vlans": [],
+          "block_reasons": {},
+          "connected_items": []
+        },
+        {
+          "port_idx": 8,
+          "name": "Port 8 - WAN4 (Starlink Business DR)",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "LEO Satellite Dish RJ45 WAN4",
+          "throughput_mbps": 2,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "wan",
+          "profile_name": "WAN Uplink",
+          "native_vlan": null,
+          "tagged_vlans": [],
+          "allowed_vlans": [],
+          "blocked_vlans": [],
+          "block_reasons": {},
+          "connected_items": []
+        },
+        {
+          "port_idx": 9,
+          "name": "Port 9 - WAN1 Primary (AT&T Fiber 2.5G)",
+          "enabled": true,
+          "up": true,
+          "speed": 2500,
+          "max_speed": 2500,
+          "media": "Cat6A RJ45 WAN (2.5GBASE-T)",
+          "throughput_mbps": 680,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "wan",
+          "profile_name": "WAN Uplink",
+          "native_vlan": null,
+          "tagged_vlans": [],
+          "allowed_vlans": [],
+          "blocked_vlans": [],
+          "block_reasons": {},
+          "connected_items": []
+        },
+        {
+          "port_idx": 10,
+          "name": "SFP+ 10 - WAN2 Secondary (Comcast Business 1G)",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 10000,
+          "media": "SFP+ WAN2 (DOCSIS 3.1 Coax)",
+          "throughput_mbps": 45,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "wan",
+          "profile_name": "WAN Uplink",
+          "native_vlan": null,
+          "tagged_vlans": [],
+          "allowed_vlans": [],
+          "blocked_vlans": [],
+          "block_reasons": {},
+          "connected_items": []
+        },
+        {
+          "port_idx": 11,
+          "name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+          "enabled": true,
+          "up": true,
+          "speed": 10000,
+          "max_speed": 10000,
+          "media": "SFP+ DAC Twinax (10G)",
+          "throughput_mbps": 2150,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_all",
+          "profile_name": "All (Full Trunk)",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "blocked_vlans": [],
+          "block_reasons": {},
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "USW-Pro-24-PoE-Rack",
+              "ip": "192.168.1.2",
+              "remote_port": 25
+            }
+          ]
+        }
+      ],
+      "vaps": [],
+      "active_vlans": [
+        1,
+        10,
+        20,
+        30,
+        40,
+        99
+      ],
+      "ports_with_blocks": 2,
+      "failover_tier": "critical"
+    },
+    {
+      "id": "dev_usw_pro_24",
+      "mac": "f4:92:bf:20:00:01",
+      "name": "USW-Pro-24-PoE-Rack",
+      "model": "USL24P",
+      "type": "usw",
+      "role": "switch",
+      "ip": "192.168.1.2",
+      "version": "7.1.26",
+      "online": true,
+      "uplink": {
+        "uplink_mac": "f4:92:bf:10:00:01",
+        "uplink_remote_port": 11,
+        "port_idx": 25,
+        "speed": 10000,
+        "max_speed": 10000,
+        "media": "SFP+ DAC Twinax (10G)",
+        "throughput_mbps": 2150,
+        "type": "wire"
+      },
+      "ports": [
+        {
+          "port_idx": 1,
+          "name": "Proxmox-Node-01 (Trunk)",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "Cat6 RJ45 Copper (1000BASE-T)",
+          "throughput_mbps": 920,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+          "native_vlan": 20,
+          "tagged_vlans": [
+            1,
+            10
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            20
+          ],
+          "blocked_vlans": [
+            30,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "30": "Explicitly restricted/excluded on port or profile 'Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)'",
+            "40": "Explicitly restricted/excluded on port or profile 'Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)'",
+            "99": "Explicitly restricted/excluded on port or profile 'Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)'"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "Proxmox Hypervisor 01",
+              "ip": "10.10.20.10",
+              "vlan_id": 20
+            }
+          ]
+        },
+        {
+          "port_idx": 2,
+          "name": "Synology-NAS-RS1221",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "Cat6 RJ45 Copper (1000BASE-T)",
+          "throughput_mbps": 840,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 20,
+          "tagged_vlans": [
+            10
+          ],
+          "allowed_vlans": [
+            10,
+            20
+          ],
+          "blocked_vlans": [
+            1,
+            30,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "1": "Explicitly restricted/excluded on port or profile 'Port Override / Default'",
+            "30": "Explicitly restricted/excluded on port or profile 'Port Override / Default'",
+            "40": "Explicitly restricted/excluded on port or profile 'Port Override / Default'",
+            "99": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "Synology RackStation NAS",
+              "ip": "10.10.20.15",
+              "vlan_id": 20
+            }
+          ]
+        },
+        {
+          "port_idx": 5,
+          "name": "Exec-Workstation-MacStudio",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "Cat6 RJ45 Copper (1000BASE-T)",
+          "throughput_mbps": 310,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Corporate Access Only (VLAN 10)",
+          "native_vlan": 10,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            10
+          ],
+          "blocked_vlans": [
+            1,
+            20,
+            30,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "1": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')",
+            "20": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')",
+            "30": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')",
+            "40": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')",
+            "99": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "Exec Mac Studio",
+              "ip": "10.10.10.55",
+              "vlan_id": 10
+            }
+          ]
+        },
+        {
+          "port_idx": 8,
+          "name": "Philips-Hue & Lutron-Bridge",
+          "enabled": true,
+          "up": true,
+          "speed": 100,
+          "max_speed": 1000,
+          "media": "Cat5e RJ45 (100BASE-TX)",
+          "throughput_mbps": 12,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 30,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            30
+          ],
+          "blocked_vlans": [
+            1,
+            10,
+            20,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "1": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "10": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "20": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "40": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "99": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "Philips Hue Bridge",
+              "ip": "10.10.30.61",
+              "vlan_id": 30
+            }
+          ]
+        },
+        {
+          "port_idx": 12,
+          "name": "G5-Pro-Front-Driveway",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "Cat6 PoE+ RJ45 (1000BASE-T)",
+          "throughput_mbps": 35,
+          "poe_enable": true,
+          "poe_power": 8.4,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "native_vlan": 40,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            40
+          ],
+          "blocked_vlans": [
+            1,
+            10,
+            20,
+            30,
+            99
+          ],
+          "block_reasons": {
+            "1": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "10": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "20": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "30": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "99": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "G5 Pro Driveway Camera",
+              "ip": "10.10.40.101",
+              "vlan_id": 40
+            }
+          ]
+        },
+        {
+          "port_idx": 13,
+          "name": "G5-Bullet-Backyard",
+          "enabled": true,
+          "up": true,
+          "speed": 100,
+          "max_speed": 1000,
+          "media": "Cat5e PoE RJ45 (100BASE-TX)",
+          "throughput_mbps": 22,
+          "poe_enable": true,
+          "poe_power": 4.1,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "native_vlan": 40,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            40
+          ],
+          "blocked_vlans": [
+            1,
+            10,
+            20,
+            30,
+            99
+          ],
+          "block_reasons": {
+            "1": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "10": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "20": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "30": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')",
+            "99": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "G5 Bullet Backyard Camera",
+              "ip": "10.10.40.102",
+              "vlan_id": 40
+            }
+          ]
+        },
+        {
+          "port_idx": 18,
+          "name": "Conference-Room-Walljack (Disabled)",
+          "enabled": false,
+          "up": false,
+          "speed": 0,
+          "max_speed": 1000,
+          "media": "Cat6 RJ45 Copper",
+          "throughput_mbps": 0,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "disabled",
+          "mode": "disabled",
+          "profile_name": "Disabled",
+          "native_vlan": null,
+          "tagged_vlans": [],
+          "allowed_vlans": [],
+          "blocked_vlans": [
+            1,
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "1": "Port is administratively disabled",
+            "10": "Port is administratively disabled",
+            "20": "Port is administratively disabled",
+            "30": "Port is administratively disabled",
+            "40": "Port is administratively disabled",
+            "99": "Port is administratively disabled"
+          },
+          "connected_items": []
+        },
+        {
+          "port_idx": 22,
+          "name": "Uplink to U6-Pro-MainFloor",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "Cat6 PoE+ RJ45 (1000BASE-T)",
+          "throughput_mbps": 420,
+          "poe_enable": true,
+          "poe_power": 9.8,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            30,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            30,
+            99
+          ],
+          "blocked_vlans": [
+            20,
+            40
+          ],
+          "block_reasons": {
+            "20": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'",
+            "40": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+          },
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "U6-Pro-MainFloor",
+              "ip": "192.168.1.11",
+              "remote_port": 1
+            }
+          ]
+        },
+        {
+          "port_idx": 24,
+          "name": "Downlink to USW-Enterprise-8-Office",
+          "enabled": true,
+          "up": true,
+          "speed": 2500,
+          "max_speed": 10000,
+          "media": "Cat6A RJ45 (2.5GBASE-T)",
+          "throughput_mbps": 1950,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            20,
+            30,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            20,
+            30,
+            99
+          ],
+          "blocked_vlans": [
+            40
+          ],
+          "block_reasons": {
+            "40": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+          },
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "USW-Enterprise-8-Office",
+              "ip": "192.168.1.3",
+              "remote_port": 9
+            }
+          ]
+        },
+        {
+          "port_idx": 25,
+          "name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+          "enabled": true,
+          "up": true,
+          "speed": 10000,
+          "max_speed": 10000,
+          "media": "SFP+ DAC Twinax (10G)",
+          "throughput_mbps": 2150,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_all",
+          "profile_name": "All (Full Trunk)",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            20,
+            30,
+            40,
+            99
+          ],
+          "blocked_vlans": [],
+          "block_reasons": {},
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "UDM-Pro-Core",
+              "ip": "192.168.1.1",
+              "remote_port": 11
+            }
+          ]
+        }
+      ],
+      "vaps": [],
+      "active_vlans": [
+        1,
+        10,
+        20,
+        30,
+        40,
+        99
+      ],
+      "ports_with_blocks": 9,
+      "failover_tier": "critical"
+    },
+    {
+      "id": "dev_usw_ent_8",
+      "mac": "f4:92:bf:20:00:02",
+      "name": "USW-Enterprise-8-Office",
+      "model": "USL8LP",
+      "type": "usw",
+      "role": "switch",
+      "ip": "192.168.1.3",
+      "version": "7.1.26",
+      "online": true,
+      "uplink": {
+        "uplink_mac": "f4:92:bf:20:00:01",
+        "uplink_remote_port": 24,
+        "port_idx": 9,
+        "speed": 2500,
+        "max_speed": 10000,
+        "media": "Cat6A RJ45 (2.5GBASE-T on 10G SFP+ Cage)",
+        "throughput_mbps": 1950,
+        "type": "wire"
+      },
+      "ports": [
+        {
+          "port_idx": 1,
+          "name": "Dev-Workstation-Linux",
+          "enabled": true,
+          "up": true,
+          "speed": 2500,
+          "max_speed": 2500,
+          "media": "Cat6A RJ45 (2.5GBASE-T)",
+          "throughput_mbps": 1120,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 10,
+          "tagged_vlans": [
+            20
+          ],
+          "allowed_vlans": [
+            10,
+            20
+          ],
+          "blocked_vlans": [
+            1,
+            30,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "1": "Explicitly restricted/excluded on port or profile 'Port Override / Default'",
+            "30": "Explicitly restricted/excluded on port or profile 'Port Override / Default'",
+            "40": "Explicitly restricted/excluded on port or profile 'Port Override / Default'",
+            "99": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "Linux Threadripper Dev",
+              "ip": "10.10.10.70",
+              "vlan_id": 10
+            }
+          ]
+        },
+        {
+          "port_idx": 2,
+          "name": "Office-LaserJet-Printer",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 2500,
+          "media": "Cat6 RJ45 (1000BASE-T)",
+          "throughput_mbps": 15,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 30,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            30
+          ],
+          "blocked_vlans": [
+            1,
+            10,
+            20,
+            40,
+            99
+          ],
+          "block_reasons": {
+            "1": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "10": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "20": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "40": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "99": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+          },
+          "connected_items": [
+            {
+              "type": "client",
+              "name": "Office Color LaserJet",
+              "ip": "10.10.30.88",
+              "vlan_id": 30
+            }
+          ]
+        },
+        {
+          "port_idx": 3,
+          "name": "Guest-Kiosk-Terminal",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 2500,
+          "media": "Cat6 RJ45 (1000BASE-T)",
+          "throughput_mbps": 40,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "access",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 99,
+          "tagged_vlans": [],
+          "allowed_vlans": [
+            99
+          ],
+          "blocked_vlans": [
+            1,
+            10,
+            20,
+            30,
+            40
+          ],
+          "block_reasons": {
+            "1": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "10": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "20": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "30": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')",
+            "40": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+          },
+          "connected_items": []
+        },
+        {
+          "port_idx": 8,
+          "name": "Uplink to U6-Enterprise-Office",
+          "enabled": true,
+          "up": true,
+          "speed": 2500,
+          "max_speed": 2500,
+          "media": "Cat6A PoE+ RJ45 (2.5GBASE-T)",
+          "throughput_mbps": 820,
+          "poe_enable": true,
+          "poe_power": 13.2,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            30,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            30,
+            99
+          ],
+          "blocked_vlans": [
+            20,
+            40
+          ],
+          "block_reasons": {
+            "20": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'",
+            "40": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+          },
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "U6-Enterprise-Office",
+              "ip": "192.168.1.12",
+              "remote_port": 1
+            }
+          ]
+        },
+        {
+          "port_idx": 9,
+          "name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+          "enabled": true,
+          "up": true,
+          "speed": 2500,
+          "max_speed": 10000,
+          "media": "Cat6A RJ45 SFP+ Transceiver (2.5G)",
+          "throughput_mbps": 1950,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "Port Override / Default",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            20,
+            30,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            20,
+            30,
+            99
+          ],
+          "blocked_vlans": [
+            40
+          ],
+          "block_reasons": {
+            "40": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+          },
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "USW-Pro-24-PoE-Rack",
+              "ip": "192.168.1.2",
+              "remote_port": 24
+            }
+          ]
+        }
+      ],
+      "vaps": [],
+      "active_vlans": [
+        1,
+        10,
+        20,
+        30,
+        99
+      ],
+      "ports_with_blocks": 5,
+      "failover_tier": "critical"
+    },
+    {
+      "id": "dev_u6_pro_1",
+      "mac": "f4:92:bf:30:00:01",
+      "name": "U6-Pro-MainFloor",
+      "model": "U6PRO",
+      "type": "uap",
+      "role": "ap",
+      "ip": "192.168.1.11",
+      "version": "6.6.77",
+      "online": true,
+      "uplink": {
+        "uplink_mac": "f4:92:bf:20:00:01",
+        "uplink_remote_port": 22,
+        "port_idx": 1,
+        "speed": 1000,
+        "max_speed": 1000,
+        "media": "Cat6 PoE+ RJ45 (1000BASE-T)",
+        "throughput_mbps": 420,
+        "type": "wire"
+      },
+      "ports": [
+        {
+          "port_idx": 1,
+          "name": "GbE Uplink",
+          "enabled": true,
+          "up": true,
+          "speed": 1000,
+          "max_speed": 1000,
+          "media": "Cat6 PoE+ RJ45 (1000BASE-T)",
+          "throughput_mbps": 420,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            30,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            30,
+            99
+          ],
+          "blocked_vlans": [
+            20,
+            40
+          ],
+          "block_reasons": {
+            "20": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'",
+            "40": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+          },
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "USW-Pro-24-PoE-Rack",
+              "ip": "192.168.1.2",
+              "remote_port": 22
+            }
+          ]
+        }
+      ],
+      "vaps": [
+        {
+          "essid": "UniFi-Corp",
+          "vlan_id": 10,
+          "num_sta": 4,
+          "radio": "ng"
+        },
+        {
+          "essid": "UniFi-IoT-2.4G",
+          "vlan_id": 30,
+          "num_sta": 6,
+          "radio": "ng"
+        },
+        {
+          "essid": "UniFi-Guest",
+          "vlan_id": 99,
+          "num_sta": 2,
+          "radio": "na"
+        }
+      ],
+      "active_vlans": [
+        1,
+        10,
+        30,
+        99
+      ],
+      "ports_with_blocks": 1,
+      "failover_tier": "critical"
+    },
+    {
+      "id": "dev_u6_ent_2",
+      "mac": "f4:92:bf:30:00:02",
+      "name": "U6-Enterprise-Office",
+      "model": "U6ENT",
+      "type": "uap",
+      "role": "ap",
+      "ip": "192.168.1.12",
+      "version": "6.6.77",
+      "online": true,
+      "uplink": {
+        "uplink_mac": "f4:92:bf:20:00:02",
+        "uplink_remote_port": 8,
+        "port_idx": 1,
+        "speed": 2500,
+        "max_speed": 2500,
+        "media": "Cat6A PoE+ RJ45 (2.5GBASE-T)",
+        "throughput_mbps": 820,
+        "type": "wire"
+      },
+      "ports": [
+        {
+          "port_idx": 1,
+          "name": "2.5GbE Uplink",
+          "enabled": true,
+          "up": true,
+          "speed": 2500,
+          "max_speed": 2500,
+          "media": "Cat6A PoE+ RJ45 (2.5GBASE-T)",
+          "throughput_mbps": 820,
+          "poe_enable": false,
+          "poe_power": 0.0,
+          "stp_state": "forwarding",
+          "mode": "trunk_custom",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "native_vlan": 1,
+          "tagged_vlans": [
+            10,
+            30,
+            99
+          ],
+          "allowed_vlans": [
+            1,
+            10,
+            30,
+            99
+          ],
+          "blocked_vlans": [
+            20,
+            40
+          ],
+          "block_reasons": {
+            "20": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'",
+            "40": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+          },
+          "connected_items": [
+            {
+              "type": "device",
+              "name": "USW-Enterprise-8-Office",
+              "ip": "192.168.1.3",
+              "remote_port": 8
+            }
+          ]
+        }
+      ],
+      "vaps": [
+        {
+          "essid": "UniFi-Corp",
+          "vlan_id": 10,
+          "num_sta": 5,
+          "radio": "6e"
+        },
+        {
+          "essid": "UniFi-IoT-2.4G",
+          "vlan_id": 30,
+          "num_sta": 2,
+          "radio": "ng"
+        },
+        {
+          "essid": "UniFi-Guest",
+          "vlan_id": 99,
+          "num_sta": 1,
+          "radio": "na"
+        }
+      ],
+      "active_vlans": [
+        1,
+        10,
+        30,
+        99
+      ],
+      "ports_with_blocks": 1,
+      "failover_tier": "critical"
+    }
+  ],
+  "clients": [
+    {
+      "id": "client_00:11:32:aa:bb:01",
+      "mac": "00:11:32:aa:bb:01",
+      "name": "Pi-hole Primary DNS",
+      "hostname": "pihole-dns-01",
+      "ip": "10.10.20.2",
+      "vlan_id": 20,
+      "vlan_name": "Servers & Lab",
+      "vlan_color": "#8b5cf6",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:10:00:01",
+      "parent_port": 1,
+      "essid": "",
+      "signal": null,
+      "speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 45.0,
+      "failover_tier": "critical",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_00:11:32:aa:bb:02",
+      "mac": "00:11:32:aa:bb:02",
+      "name": "Proxmox Hypervisor 01",
+      "hostname": "proxmox-ve-01",
+      "ip": "10.10.20.10",
+      "vlan_id": 20,
+      "vlan_name": "Servers & Lab",
+      "vlan_color": "#8b5cf6",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 1,
+      "essid": "",
+      "signal": null,
+      "speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 920.0,
+      "failover_tier": "critical",
+      "node_type": "hypervisor",
+      "hypervisor": "Proxmox VE 8.2",
+      "vswitch": "vmbr0 (802.1Q VLAN-Aware Bridge)",
+      "cpu_cores": 32,
+      "ram_gb": 128,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_52:54:00:20:01:01",
+      "mac": "52:54:00:20:01:01",
+      "name": "VM: k8s-cp-01 (Control Plane)",
+      "hostname": "k8s-cp-01",
+      "ip": "10.10.20.21",
+      "vlan_id": 20,
+      "vlan_name": "Servers & Lab",
+      "vlan_color": "#8b5cf6",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 1,
+      "essid": "",
+      "signal": null,
+      "speed": 10000,
+      "medium": "VirtIO vSwitch Bridge (vmbr0)",
+      "throughput_mbps": 280.0,
+      "failover_tier": "critical",
+      "node_type": "k8s_control_plane",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "00:11:32:aa:bb:02",
+      "vcpu": 4,
+      "vram_gb": 16,
+      "vm_os": "",
+      "k8s_cluster": "prod-homelab-k8s",
+      "k8s_role": "control-plane,etcd",
+      "k8s_cni": "Cilium eBPF (BGP / VLAN-Native)",
+      "k8s_pod_cidr": "10.244.0.0/16",
+      "k8s_svc_cidr": "10.96.0.0/12",
+      "k8s_vip": "10.10.20.50 (MetalLB L2 VIP)"
+    },
+    {
+      "id": "client_52:54:00:20:01:02",
+      "mac": "52:54:00:20:01:02",
+      "name": "VM: k8s-worker-01 (Ingress & Apps)",
+      "hostname": "k8s-worker-01",
+      "ip": "10.10.20.22",
+      "vlan_id": 20,
+      "vlan_name": "Servers & Lab",
+      "vlan_color": "#8b5cf6",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 1,
+      "essid": "",
+      "signal": null,
+      "speed": 10000,
+      "medium": "VirtIO vSwitch Bridge (vmbr0)",
+      "throughput_mbps": 680.0,
+      "failover_tier": "standard",
+      "node_type": "k8s_worker",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "00:11:32:aa:bb:02",
+      "vcpu": 8,
+      "vram_gb": 32,
+      "vm_os": "",
+      "k8s_cluster": "prod-homelab-k8s",
+      "k8s_role": "worker,ingress",
+      "k8s_cni": "Cilium eBPF (BGP / VLAN-Native)",
+      "k8s_pod_cidr": "10.244.1.0/24",
+      "k8s_svc_cidr": "10.96.0.0/12",
+      "k8s_vip": "10.10.10.200 (Corp Ingress LB)"
+    },
+    {
+      "id": "client_52:54:00:10:01:03",
+      "mac": "52:54:00:10:01:03",
+      "name": "VM: GitLab CI Runner",
+      "hostname": "vm-gitlab-runner",
+      "ip": "10.10.10.85",
+      "vlan_id": 10,
+      "vlan_name": "Corporate LAN",
+      "vlan_color": "#10b981",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 1,
+      "essid": "",
+      "signal": null,
+      "speed": 10000,
+      "medium": "VirtIO vSwitch Bridge (vmbr0)",
+      "throughput_mbps": 460.0,
+      "failover_tier": "standard",
+      "node_type": "vm",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "00:11:32:aa:bb:02",
+      "vcpu": 4,
+      "vram_gb": 8,
+      "vm_os": "Ubuntu 24.04 LTS",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_00:11:32:aa:bb:03",
+      "mac": "00:11:32:aa:bb:03",
+      "name": "Synology RackStation NAS",
+      "hostname": "synology-rs1221",
+      "ip": "10.10.20.15",
+      "vlan_id": 20,
+      "vlan_name": "Servers & Lab",
+      "vlan_color": "#8b5cf6",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 2,
+      "essid": "",
+      "signal": null,
+      "speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 840.0,
+      "failover_tier": "critical",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_a8:51:ab:00:11:22",
+      "mac": "a8:51:ab:00:11:22",
+      "name": "Exec Mac Studio",
+      "hostname": "mac-studio-exec",
+      "ip": "10.10.10.55",
+      "vlan_id": 10,
+      "vlan_name": "Corporate LAN",
+      "vlan_color": "#10b981",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 5,
+      "essid": "",
+      "signal": null,
+      "speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 310.0,
+      "failover_tier": "critical",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_ec:b5:fa:01:02:03",
+      "mac": "ec:b5:fa:01:02:03",
+      "name": "Philips Hue Bridge",
+      "hostname": "philips-hue-bridge",
+      "ip": "10.10.30.61",
+      "vlan_id": 30,
+      "vlan_name": "IoT & Smart Home",
+      "vlan_color": "#f59e0b",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 8,
+      "essid": "",
+      "signal": null,
+      "speed": 100,
+      "medium": "Cat5e RJ45 (100BASE-TX)",
+      "throughput_mbps": 12.0,
+      "failover_tier": "restricted",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_74:83:c2:40:00:01",
+      "mac": "74:83:c2:40:00:01",
+      "name": "G5 Pro Driveway Camera",
+      "hostname": "UVC-G5-Pro-Driveway",
+      "ip": "10.10.40.101",
+      "vlan_id": 40,
+      "vlan_name": "Security Cameras (Protect)",
+      "vlan_color": "#ef4444",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 12,
+      "essid": "",
+      "signal": null,
+      "speed": 1000,
+      "medium": "Cat6 PoE+ RJ45 (1000BASE-T)",
+      "throughput_mbps": 35.0,
+      "failover_tier": "restricted",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_74:83:c2:40:00:02",
+      "mac": "74:83:c2:40:00:02",
+      "name": "G5 Bullet Backyard Camera",
+      "hostname": "UVC-G5-Bullet-Backyard",
+      "ip": "10.10.40.102",
+      "vlan_id": 40,
+      "vlan_name": "Security Cameras (Protect)",
+      "vlan_color": "#ef4444",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:01",
+      "parent_port": 13,
+      "essid": "",
+      "signal": null,
+      "speed": 100,
+      "medium": "Cat5e PoE RJ45 (100BASE-TX)",
+      "throughput_mbps": 22.0,
+      "failover_tier": "restricted",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_3c:22:fb:99:88:77",
+      "mac": "3c:22:fb:99:88:77",
+      "name": "Linux Threadripper Dev",
+      "hostname": "dev-workstation-linux",
+      "ip": "10.10.10.70",
+      "vlan_id": 10,
+      "vlan_name": "Corporate LAN",
+      "vlan_color": "#10b981",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:02",
+      "parent_port": 1,
+      "essid": "",
+      "signal": null,
+      "speed": 2500,
+      "medium": "Cat6A RJ45 (2.5GBASE-T)",
+      "throughput_mbps": 1120.0,
+      "failover_tier": "critical",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_ac:cc:8e:30:11:22",
+      "mac": "ac:cc:8e:30:11:22",
+      "name": "Office Color LaserJet",
+      "hostname": "hp-laserjet-office",
+      "ip": "10.10.30.88",
+      "vlan_id": 30,
+      "vlan_name": "IoT & Smart Home",
+      "vlan_color": "#f59e0b",
+      "is_wired": true,
+      "parent_mac": "f4:92:bf:20:00:02",
+      "parent_port": 2,
+      "essid": "",
+      "signal": null,
+      "speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 15.0,
+      "failover_tier": "standard",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_bc:d0:74:12:34:56",
+      "mac": "bc:d0:74:12:34:56",
+      "name": "Staff MacBook Pro 16",
+      "hostname": "macbook-pro-m3",
+      "ip": "10.10.10.112",
+      "vlan_id": 10,
+      "vlan_name": "Corporate LAN",
+      "vlan_color": "#10b981",
+      "is_wired": false,
+      "parent_mac": "f4:92:bf:30:00:02",
+      "parent_port": null,
+      "essid": "UniFi-Corp",
+      "signal": -54,
+      "speed": 2400,
+      "medium": "WiFi 6E 6GHz (160MHz OFDMA)",
+      "throughput_mbps": 640.0,
+      "failover_tier": "standard",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_44:65:0d:aa:bb:cc",
+      "mac": "44:65:0d:aa:bb:cc",
+      "name": "Main Floor Ecobee Thermostat",
+      "hostname": "ecobee-thermostat",
+      "ip": "10.10.30.120",
+      "vlan_id": 30,
+      "vlan_name": "IoT & Smart Home",
+      "vlan_color": "#f59e0b",
+      "is_wired": false,
+      "parent_mac": "f4:92:bf:30:00:01",
+      "parent_port": null,
+      "essid": "UniFi-IoT-2.4G",
+      "signal": -61,
+      "speed": 144,
+      "medium": "WiFi 4 2.4GHz (20MHz IoT)",
+      "throughput_mbps": 8.0,
+      "failover_tier": "standard",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    },
+    {
+      "id": "client_f2:18:98:77:66:55",
+      "mac": "f2:18:98:77:66:55",
+      "name": "Visitor iPhone 16",
+      "hostname": "visitor-iphone",
+      "ip": "172.16.99.84",
+      "vlan_id": 99,
+      "vlan_name": "Guest Network",
+      "vlan_color": "#06b6d4",
+      "is_wired": false,
+      "parent_mac": "f4:92:bf:30:00:01",
+      "parent_port": null,
+      "essid": "UniFi-Guest",
+      "signal": -58,
+      "speed": 1200,
+      "medium": "WiFi 6 5GHz (80MHz MIMO)",
+      "throughput_mbps": 185.0,
+      "failover_tier": "restricted",
+      "node_type": "endpoint",
+      "hypervisor": "",
+      "vswitch": "",
+      "cpu_cores": null,
+      "ram_gb": null,
+      "vm_host_mac": "",
+      "vcpu": null,
+      "vram_gb": null,
+      "vm_os": "",
+      "k8s_cluster": "",
+      "k8s_role": "",
+      "k8s_cni": "",
+      "k8s_pod_cidr": "",
+      "k8s_svc_cidr": "",
+      "k8s_vip": ""
+    }
+  ],
+  "links": [
+    {
+      "id": "link_f4:92:bf:10:00:01_f4:92:bf:20:00:01",
+      "kind": "infrastructure",
+      "source": "f4:92:bf:10:00:01",
+      "source_name": "UDM-Pro-Core",
+      "source_port": 11,
+      "source_port_name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+      "target": "f4:92:bf:20:00:01",
+      "target_name": "USW-Pro-24-PoE-Rack",
+      "target_port": 25,
+      "target_port_name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+      "speed": 10000,
+      "max_speed": 10000,
+      "medium": "SFP+ DAC Twinax (10G)",
+      "throughput_mbps": 2150.0,
+      "utilization_pct": 21.5,
+      "downstream_capacity_mbps": 7700,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal link capacity & medium",
+      "native_vlan": 1,
+      "tagged_vlans": [
+        10,
+        20,
+        30,
+        40,
+        99
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        20,
+        30,
+        40,
+        99
+      ],
+      "blocked_vlans": [],
+      "isolated_vlans_carried": [
+        30,
+        40,
+        99
+      ],
+      "truncated_vlans": [],
+      "truncated_isolated_vlans": [],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_f4:92:bf:20:00:02",
+      "kind": "infrastructure",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 24,
+      "source_port_name": "Downlink to USW-Enterprise-8-Office",
+      "target": "f4:92:bf:20:00:02",
+      "target_name": "USW-Enterprise-8-Office",
+      "target_port": 9,
+      "target_port_name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+      "speed": 2500,
+      "max_speed": 10000,
+      "medium": "Cat6A RJ45 (2.5GBASE-T on 10G SFP+ Cage)",
+      "throughput_mbps": 1950.0,
+      "utilization_pct": 78.0,
+      "downstream_capacity_mbps": 7000,
+      "oversubscription_ratio": 2.8,
+      "is_bottleneck": true,
+      "bottleneck_severity": "warning",
+      "bottleneck_reason": "Elevated throughput utilization (78.0% of 2500 Mbps) \u2022 2.8:1 Uplink Oversubscription (7000 Mbps active downstream \u2192 2500 Mbps uplink) \u2022 Sub-optimal link speed: port capable of 10000 Mbps negotiated at 2500 Mbps (Cat6A RJ45 (2.5GBASE-T on 10G SFP+ Cage))",
+      "native_vlan": 1,
+      "tagged_vlans": [
+        10,
+        20,
+        30,
+        99
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        20,
+        30,
+        99
+      ],
+      "blocked_vlans": [
+        40
+      ],
+      "isolated_vlans_carried": [
+        30,
+        99
+      ],
+      "truncated_vlans": [
+        40
+      ],
+      "truncated_isolated_vlans": [
+        40
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_f4:92:bf:30:00:01",
+      "kind": "infrastructure",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 22,
+      "source_port_name": "Uplink to U6-Pro-MainFloor",
+      "target": "f4:92:bf:30:00:01",
+      "target_name": "U6-Pro-MainFloor",
+      "target_port": 1,
+      "target_port_name": "GbE Uplink",
+      "speed": 1000,
+      "max_speed": 1000,
+      "medium": "Cat6 PoE+ RJ45 (1000BASE-T)",
+      "throughput_mbps": 420.0,
+      "utilization_pct": 42.0,
+      "downstream_capacity_mbps": 1344,
+      "oversubscription_ratio": 1.34,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal link capacity & medium",
+      "native_vlan": 1,
+      "tagged_vlans": [
+        10,
+        30,
+        99
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        30,
+        99
+      ],
+      "blocked_vlans": [
+        20,
+        40
+      ],
+      "isolated_vlans_carried": [
+        30,
+        99
+      ],
+      "truncated_vlans": [
+        20,
+        40
+      ],
+      "truncated_isolated_vlans": [
+        40
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null
+    },
+    {
+      "id": "link_f4:92:bf:20:00:02_f4:92:bf:30:00:02",
+      "kind": "infrastructure",
+      "source": "f4:92:bf:20:00:02",
+      "source_name": "USW-Enterprise-8-Office",
+      "source_port": 8,
+      "source_port_name": "Uplink to U6-Enterprise-Office",
+      "target": "f4:92:bf:30:00:02",
+      "target_name": "U6-Enterprise-Office",
+      "target_port": 1,
+      "target_port_name": "2.5GbE Uplink",
+      "speed": 2500,
+      "max_speed": 2500,
+      "medium": "Cat6A PoE+ RJ45 (2.5GBASE-T)",
+      "throughput_mbps": 820.0,
+      "utilization_pct": 32.8,
+      "downstream_capacity_mbps": 2400,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal link capacity & medium",
+      "native_vlan": 1,
+      "tagged_vlans": [
+        10,
+        30,
+        99
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        30,
+        99
+      ],
+      "blocked_vlans": [
+        20,
+        40
+      ],
+      "isolated_vlans_carried": [
+        30,
+        99
+      ],
+      "truncated_vlans": [
+        20
+      ],
+      "truncated_isolated_vlans": [],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null
+    },
+    {
+      "id": "link_f4:92:bf:10:00:01_00:11:32:aa:bb:01",
+      "kind": "wired_client",
+      "source": "f4:92:bf:10:00:01",
+      "source_name": "UDM-Pro-Core",
+      "source_port": 1,
+      "source_port_name": "Port 1 - Pi-hole DNS",
+      "target": "client_00:11:32:aa:bb:01",
+      "target_name": "Pi-hole Primary DNS",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 1000,
+      "max_speed": 1000,
+      "medium": "Cat6 RJ45 (1000BASE-T)",
+      "throughput_mbps": 45.0,
+      "utilization_pct": 4.5,
+      "downstream_capacity_mbps": 1000,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 20,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        20
+      ],
+      "blocked_vlans": [
+        1,
+        10,
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        1,
+        10,
+        30,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 20,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_00:11:32:aa:bb:02",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 1,
+      "source_port_name": "Proxmox-Node-01 (Trunk)",
+      "target": "client_00:11:32:aa:bb:02",
+      "target_name": "Proxmox Hypervisor 01",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 1000,
+      "max_speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 1420.0,
+      "utilization_pct": 142.0,
+      "downstream_capacity_mbps": 30000,
+      "oversubscription_ratio": 30.0,
+      "is_bottleneck": true,
+      "bottleneck_severity": "critical",
+      "bottleneck_reason": "Hypervisor Trunk Bottleneck: 3 VMs/K8s nodes (1420 Mbps active demand / 30G vSwitch) choke on 1GbE RJ45 trunk \u2014 upgrade to 10G SFP+ DAC",
+      "native_vlan": 20,
+      "tagged_vlans": [
+        1,
+        10
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        20
+      ],
+      "blocked_vlans": [
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 20,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:01",
+      "kind": "vm_guest_link",
+      "source": "client_00:11:32:aa:bb:02",
+      "source_name": "Proxmox Hypervisor 01",
+      "source_port": 1,
+      "source_port_name": "vmbr0 (802.1Q VLAN-Aware Bridge)",
+      "target": "client_52:54:00:20:01:01",
+      "target_name": "VM: k8s-cp-01 (Control Plane)",
+      "target_port": null,
+      "target_port_name": "VirtIO vNIC",
+      "speed": 10000,
+      "max_speed": 10000,
+      "medium": "VirtIO vSwitch Bridge (vmbr0)",
+      "throughput_mbps": 280.0,
+      "utilization_pct": 2.8,
+      "downstream_capacity_mbps": 10000,
+      "oversubscription_ratio": 10.0,
+      "is_bottleneck": true,
+      "bottleneck_severity": "warning",
+      "bottleneck_reason": "10G VirtIO vNIC constrained by Hypervisor's 1000 Mbps physical switch trunk",
+      "native_vlan": 20,
+      "tagged_vlans": [
+        1,
+        10
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        20
+      ],
+      "blocked_vlans": [
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 20,
+      "vm_host_mac": "00:11:32:aa:bb:02"
+    },
+    {
+      "id": "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:02",
+      "kind": "vm_guest_link",
+      "source": "client_00:11:32:aa:bb:02",
+      "source_name": "Proxmox Hypervisor 01",
+      "source_port": 1,
+      "source_port_name": "vmbr0 (802.1Q VLAN-Aware Bridge)",
+      "target": "client_52:54:00:20:01:02",
+      "target_name": "VM: k8s-worker-01 (Ingress & Apps)",
+      "target_port": null,
+      "target_port_name": "VirtIO vNIC",
+      "speed": 10000,
+      "max_speed": 10000,
+      "medium": "VirtIO vSwitch Bridge (vmbr0)",
+      "throughput_mbps": 680.0,
+      "utilization_pct": 6.8,
+      "downstream_capacity_mbps": 10000,
+      "oversubscription_ratio": 10.0,
+      "is_bottleneck": true,
+      "bottleneck_severity": "warning",
+      "bottleneck_reason": "10G VirtIO vNIC constrained by Hypervisor's 1000 Mbps physical switch trunk",
+      "native_vlan": 20,
+      "tagged_vlans": [
+        1,
+        10
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        20
+      ],
+      "blocked_vlans": [
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 20,
+      "vm_host_mac": "00:11:32:aa:bb:02"
+    },
+    {
+      "id": "link_vm_00:11:32:aa:bb:02_52:54:00:10:01:03",
+      "kind": "vm_guest_link",
+      "source": "client_00:11:32:aa:bb:02",
+      "source_name": "Proxmox Hypervisor 01",
+      "source_port": 1,
+      "source_port_name": "vmbr0 (802.1Q VLAN-Aware Bridge)",
+      "target": "client_52:54:00:10:01:03",
+      "target_name": "VM: GitLab CI Runner",
+      "target_port": null,
+      "target_port_name": "VirtIO vNIC",
+      "speed": 10000,
+      "max_speed": 10000,
+      "medium": "VirtIO vSwitch Bridge (vmbr0)",
+      "throughput_mbps": 460.0,
+      "utilization_pct": 4.6,
+      "downstream_capacity_mbps": 10000,
+      "oversubscription_ratio": 10.0,
+      "is_bottleneck": true,
+      "bottleneck_severity": "warning",
+      "bottleneck_reason": "10G VirtIO vNIC constrained by Hypervisor's 1000 Mbps physical switch trunk",
+      "native_vlan": 20,
+      "tagged_vlans": [
+        1,
+        10
+      ],
+      "allowed_vlans": [
+        1,
+        10,
+        20
+      ],
+      "blocked_vlans": [
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 10,
+      "vm_host_mac": "00:11:32:aa:bb:02"
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_00:11:32:aa:bb:03",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 2,
+      "source_port_name": "Synology-NAS-RS1221",
+      "target": "client_00:11:32:aa:bb:03",
+      "target_name": "Synology RackStation NAS",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 1000,
+      "max_speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 840.0,
+      "utilization_pct": 84.0,
+      "downstream_capacity_mbps": 1000,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": true,
+      "bottleneck_severity": "warning",
+      "bottleneck_reason": "High link utilization (84.0% / 840 Mbps on 1000 Mbps Cat6 RJ45 Copper (1000BASE-T))",
+      "native_vlan": 20,
+      "tagged_vlans": [
+        10
+      ],
+      "allowed_vlans": [
+        10,
+        20
+      ],
+      "blocked_vlans": [
+        1,
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        1,
+        30,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 20,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_a8:51:ab:00:11:22",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 5,
+      "source_port_name": "Exec-Workstation-MacStudio",
+      "target": "client_a8:51:ab:00:11:22",
+      "target_name": "Exec Mac Studio",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 1000,
+      "max_speed": 1000,
+      "medium": "Cat6 RJ45 Copper (1000BASE-T)",
+      "throughput_mbps": 310.0,
+      "utilization_pct": 31.0,
+      "downstream_capacity_mbps": 1000,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 10,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        10
+      ],
+      "blocked_vlans": [
+        1,
+        20,
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        1,
+        20,
+        30,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 10,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_ec:b5:fa:01:02:03",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 8,
+      "source_port_name": "Philips-Hue & Lutron-Bridge",
+      "target": "client_ec:b5:fa:01:02:03",
+      "target_name": "Philips Hue Bridge",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 100,
+      "max_speed": 1000,
+      "medium": "Cat5e RJ45 (100BASE-TX)",
+      "throughput_mbps": 12.0,
+      "utilization_pct": 12.0,
+      "downstream_capacity_mbps": 100,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": true,
+      "bottleneck_severity": "warning",
+      "bottleneck_reason": "Fast Ethernet 100 Mbps speed limit on 1000 Mbps switch port (Cat5e RJ45 (100BASE-TX))",
+      "native_vlan": 30,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        30
+      ],
+      "blocked_vlans": [
+        1,
+        10,
+        20,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [
+        30
+      ],
+      "truncated_vlans": [
+        1,
+        10,
+        20,
+        40,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        40,
+        99
+      ],
+      "is_dedicated_isolated_line": true,
+      "dedicated_isolated_vlan": 30,
+      "client_vlan": 30,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_74:83:c2:40:00:01",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 12,
+      "source_port_name": "G5-Pro-Front-Driveway",
+      "target": "client_74:83:c2:40:00:01",
+      "target_name": "G5 Pro Driveway Camera",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 1000,
+      "max_speed": 1000,
+      "medium": "Cat6 PoE+ RJ45 (1000BASE-T)",
+      "throughput_mbps": 35.0,
+      "utilization_pct": 3.5,
+      "downstream_capacity_mbps": 1000,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 40,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        40
+      ],
+      "blocked_vlans": [
+        1,
+        10,
+        20,
+        30,
+        99
+      ],
+      "isolated_vlans_carried": [
+        40
+      ],
+      "truncated_vlans": [
+        1,
+        10,
+        20,
+        30,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        99
+      ],
+      "is_dedicated_isolated_line": true,
+      "dedicated_isolated_vlan": 40,
+      "client_vlan": 40,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:20:00:01_74:83:c2:40:00:02",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:01",
+      "source_name": "USW-Pro-24-PoE-Rack",
+      "source_port": 13,
+      "source_port_name": "G5-Bullet-Backyard",
+      "target": "client_74:83:c2:40:00:02",
+      "target_name": "G5 Bullet Backyard Camera",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 100,
+      "max_speed": 1000,
+      "medium": "Cat5e PoE RJ45 (100BASE-TX)",
+      "throughput_mbps": 22.0,
+      "utilization_pct": 22.0,
+      "downstream_capacity_mbps": 100,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": true,
+      "bottleneck_severity": "warning",
+      "bottleneck_reason": "Fast Ethernet 100 Mbps speed limit on 1000 Mbps switch port (Cat5e PoE RJ45 (100BASE-TX))",
+      "native_vlan": 40,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        40
+      ],
+      "blocked_vlans": [
+        1,
+        10,
+        20,
+        30,
+        99
+      ],
+      "isolated_vlans_carried": [
+        40
+      ],
+      "truncated_vlans": [
+        1,
+        10,
+        20,
+        30,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        99
+      ],
+      "is_dedicated_isolated_line": true,
+      "dedicated_isolated_vlan": 40,
+      "client_vlan": 40,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:20:00:02_3c:22:fb:99:88:77",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:02",
+      "source_name": "USW-Enterprise-8-Office",
+      "source_port": 1,
+      "source_port_name": "Dev-Workstation-Linux",
+      "target": "client_3c:22:fb:99:88:77",
+      "target_name": "Linux Threadripper Dev",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 2500,
+      "max_speed": 2500,
+      "medium": "Cat6A RJ45 (2.5GBASE-T)",
+      "throughput_mbps": 1120.0,
+      "utilization_pct": 44.8,
+      "downstream_capacity_mbps": 2500,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 10,
+      "tagged_vlans": [
+        20
+      ],
+      "allowed_vlans": [
+        10,
+        20
+      ],
+      "blocked_vlans": [
+        1,
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        1,
+        30,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 10,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:20:00:02_ac:cc:8e:30:11:22",
+      "kind": "wired_client",
+      "source": "f4:92:bf:20:00:02",
+      "source_name": "USW-Enterprise-8-Office",
+      "source_port": 2,
+      "source_port_name": "Office-LaserJet-Printer",
+      "target": "client_ac:cc:8e:30:11:22",
+      "target_name": "Office Color LaserJet",
+      "target_port": null,
+      "target_port_name": "NIC",
+      "speed": 1000,
+      "max_speed": 2500,
+      "medium": "Cat6 RJ45 (1000BASE-T)",
+      "throughput_mbps": 15.0,
+      "utilization_pct": 1.5,
+      "downstream_capacity_mbps": 1000,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 30,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        30
+      ],
+      "blocked_vlans": [
+        1,
+        10,
+        20,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [
+        30
+      ],
+      "truncated_vlans": [
+        1,
+        10,
+        20,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        99
+      ],
+      "is_dedicated_isolated_line": true,
+      "dedicated_isolated_vlan": 30,
+      "client_vlan": 30,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:30:00:02_bc:d0:74:12:34:56",
+      "kind": "wireless_client",
+      "source": "f4:92:bf:30:00:02",
+      "source_name": "U6-Enterprise-Office",
+      "source_port": null,
+      "source_port_name": "WiFi (UniFi-Corp)",
+      "target": "client_bc:d0:74:12:34:56",
+      "target_name": "Staff MacBook Pro 16",
+      "target_port": null,
+      "target_port_name": "SSID: UniFi-Corp",
+      "speed": 2400,
+      "max_speed": 2400,
+      "medium": "WiFi 6E 6GHz (160MHz OFDMA)",
+      "throughput_mbps": 640.0,
+      "utilization_pct": 26.7,
+      "downstream_capacity_mbps": 2400,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 10,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        10
+      ],
+      "blocked_vlans": [
+        1,
+        20,
+        30,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [],
+      "truncated_vlans": [
+        1,
+        30,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        30,
+        99
+      ],
+      "is_dedicated_isolated_line": false,
+      "dedicated_isolated_vlan": null,
+      "client_vlan": 10,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:30:00:01_44:65:0d:aa:bb:cc",
+      "kind": "wireless_client",
+      "source": "f4:92:bf:30:00:01",
+      "source_name": "U6-Pro-MainFloor",
+      "source_port": null,
+      "source_port_name": "WiFi (UniFi-IoT-2.4G)",
+      "target": "client_44:65:0d:aa:bb:cc",
+      "target_name": "Main Floor Ecobee Thermostat",
+      "target_port": null,
+      "target_port_name": "SSID: UniFi-IoT-2.4G",
+      "speed": 144,
+      "max_speed": 144,
+      "medium": "WiFi 4 2.4GHz (20MHz IoT)",
+      "throughput_mbps": 8.0,
+      "utilization_pct": 5.6,
+      "downstream_capacity_mbps": 144,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 30,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        30
+      ],
+      "blocked_vlans": [
+        1,
+        10,
+        20,
+        40,
+        99
+      ],
+      "isolated_vlans_carried": [
+        30
+      ],
+      "truncated_vlans": [
+        1,
+        10,
+        99
+      ],
+      "truncated_isolated_vlans": [
+        99
+      ],
+      "is_dedicated_isolated_line": true,
+      "dedicated_isolated_vlan": 30,
+      "client_vlan": 30,
+      "vm_host_mac": ""
+    },
+    {
+      "id": "link_f4:92:bf:30:00:01_f2:18:98:77:66:55",
+      "kind": "wireless_client",
+      "source": "f4:92:bf:30:00:01",
+      "source_name": "U6-Pro-MainFloor",
+      "source_port": null,
+      "source_port_name": "WiFi (UniFi-Guest)",
+      "target": "client_f2:18:98:77:66:55",
+      "target_name": "Visitor iPhone 16",
+      "target_port": null,
+      "target_port_name": "SSID: UniFi-Guest",
+      "speed": 1200,
+      "max_speed": 1200,
+      "medium": "WiFi 6 5GHz (80MHz MIMO)",
+      "throughput_mbps": 185.0,
+      "utilization_pct": 15.4,
+      "downstream_capacity_mbps": 1200,
+      "oversubscription_ratio": 1.0,
+      "is_bottleneck": false,
+      "bottleneck_severity": "optimal",
+      "bottleneck_reason": "Optimal endpoint link speed & medium",
+      "native_vlan": 99,
+      "tagged_vlans": [],
+      "allowed_vlans": [
+        99
+      ],
+      "blocked_vlans": [
+        1,
+        10,
+        20,
+        30,
+        40
+      ],
+      "isolated_vlans_carried": [
+        99
+      ],
+      "truncated_vlans": [
+        1,
+        10,
+        30
+      ],
+      "truncated_isolated_vlans": [
+        30
+      ],
+      "is_dedicated_isolated_line": true,
+      "dedicated_isolated_vlan": 99,
+      "client_vlan": 99,
+      "vm_host_mac": ""
+    }
+  ],
+  "vlan_layers": {
+    "1": {
+      "vlan_id": 1,
+      "name": "Default (Mgmt)",
+      "subnet": "192.168.1.1/24",
+      "color": "#3b82f6",
+      "isolated": false,
+      "native_port_count": 10,
+      "tagged_port_count": 1,
+      "blocked_port_count": 10,
+      "client_count": 0,
+      "native_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 2,
+          "port_name": "Port 2 - UPS Mgmt Card",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 7,
+          "port_name": "Port 7 - WAN3 (U-LTE-Pro 5G Failover)",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 11,
+          "port_name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 22,
+          "port_name": "Uplink to U6-Pro-MainFloor",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 24,
+          "port_name": "Downlink to USW-Enterprise-8-Office",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 25,
+          "port_name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 8,
+          "port_name": "Uplink to U6-Enterprise-Office",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 9,
+          "port_name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:01",
+          "device_name": "U6-Pro-MainFloor",
+          "port_idx": 1,
+          "port_name": "GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:02",
+          "device_name": "U6-Enterprise-Office",
+          "port_idx": 1,
+          "port_name": "2.5GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        }
+      ],
+      "tagged_ports": [
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 1,
+          "port_name": "Proxmox-Node-01 (Trunk)",
+          "profile_name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+          "up": true
+        }
+      ],
+      "blocked_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 1,
+          "port_name": "Port 1 - Pi-hole DNS",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 2,
+          "port_name": "Synology-NAS-RS1221",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 5,
+          "port_name": "Exec-Workstation-MacStudio",
+          "profile_name": "Corporate Access Only (VLAN 10)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 8,
+          "port_name": "Philips-Hue & Lutron-Bridge",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 12,
+          "port_name": "G5-Pro-Front-Driveway",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 13,
+          "port_name": "G5-Bullet-Backyard",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 18,
+          "port_name": "Conference-Room-Walljack (Disabled)",
+          "profile_name": "Disabled",
+          "up": false,
+          "reason": "Port is administratively disabled"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 1,
+          "port_name": "Dev-Workstation-Linux",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 2,
+          "port_name": "Office-LaserJet-Printer",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 3,
+          "port_name": "Guest-Kiosk-Terminal",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        }
+      ],
+      "allowed_link_ids": [
+        "link_f4:92:bf:10:00:01_f4:92:bf:20:00:01",
+        "link_f4:92:bf:20:00:01_f4:92:bf:20:00:02",
+        "link_f4:92:bf:20:00:01_f4:92:bf:30:00:01",
+        "link_f4:92:bf:20:00:02_f4:92:bf:30:00:02",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:01",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:10:01:03"
+      ],
+      "blocked_link_ids": [
+        "link_f4:92:bf:10:00:01_00:11:32:aa:bb:01",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:03",
+        "link_f4:92:bf:20:00:01_a8:51:ab:00:11:22",
+        "link_f4:92:bf:20:00:01_ec:b5:fa:01:02:03",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:01",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:02",
+        "link_f4:92:bf:20:00:02_3c:22:fb:99:88:77",
+        "link_f4:92:bf:20:00:02_ac:cc:8e:30:11:22",
+        "link_f4:92:bf:30:00:02_bc:d0:74:12:34:56",
+        "link_f4:92:bf:30:00:01_44:65:0d:aa:bb:cc",
+        "link_f4:92:bf:30:00:01_f2:18:98:77:66:55"
+      ]
+    },
+    "10": {
+      "vlan_id": 10,
+      "name": "Corporate LAN",
+      "subnet": "10.10.10.1/24",
+      "color": "#10b981",
+      "isolated": false,
+      "native_port_count": 2,
+      "tagged_port_count": 11,
+      "blocked_port_count": 8,
+      "client_count": 4,
+      "native_ports": [
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 5,
+          "port_name": "Exec-Workstation-MacStudio",
+          "profile_name": "Corporate Access Only (VLAN 10)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 1,
+          "port_name": "Dev-Workstation-Linux",
+          "profile_name": "Port Override / Default",
+          "up": true
+        }
+      ],
+      "tagged_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 7,
+          "port_name": "Port 7 - WAN3 (U-LTE-Pro 5G Failover)",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 11,
+          "port_name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 1,
+          "port_name": "Proxmox-Node-01 (Trunk)",
+          "profile_name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 2,
+          "port_name": "Synology-NAS-RS1221",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 22,
+          "port_name": "Uplink to U6-Pro-MainFloor",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 24,
+          "port_name": "Downlink to USW-Enterprise-8-Office",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 25,
+          "port_name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 8,
+          "port_name": "Uplink to U6-Enterprise-Office",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 9,
+          "port_name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:01",
+          "device_name": "U6-Pro-MainFloor",
+          "port_idx": 1,
+          "port_name": "GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:02",
+          "device_name": "U6-Enterprise-Office",
+          "port_idx": 1,
+          "port_name": "2.5GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        }
+      ],
+      "blocked_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 1,
+          "port_name": "Port 1 - Pi-hole DNS",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 2,
+          "port_name": "Port 2 - UPS Mgmt Card",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 8,
+          "port_name": "Philips-Hue & Lutron-Bridge",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 12,
+          "port_name": "G5-Pro-Front-Driveway",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 13,
+          "port_name": "G5-Bullet-Backyard",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 18,
+          "port_name": "Conference-Room-Walljack (Disabled)",
+          "profile_name": "Disabled",
+          "up": false,
+          "reason": "Port is administratively disabled"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 2,
+          "port_name": "Office-LaserJet-Printer",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 3,
+          "port_name": "Guest-Kiosk-Terminal",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        }
+      ],
+      "allowed_link_ids": [
+        "link_f4:92:bf:10:00:01_f4:92:bf:20:00:01",
+        "link_f4:92:bf:20:00:01_f4:92:bf:20:00:02",
+        "link_f4:92:bf:20:00:01_f4:92:bf:30:00:01",
+        "link_f4:92:bf:20:00:02_f4:92:bf:30:00:02",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:01",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:10:01:03",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:03",
+        "link_f4:92:bf:20:00:01_a8:51:ab:00:11:22",
+        "link_f4:92:bf:20:00:02_3c:22:fb:99:88:77",
+        "link_f4:92:bf:30:00:02_bc:d0:74:12:34:56"
+      ],
+      "blocked_link_ids": [
+        "link_f4:92:bf:10:00:01_00:11:32:aa:bb:01",
+        "link_f4:92:bf:20:00:01_ec:b5:fa:01:02:03",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:01",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:02",
+        "link_f4:92:bf:20:00:02_ac:cc:8e:30:11:22",
+        "link_f4:92:bf:30:00:01_44:65:0d:aa:bb:cc",
+        "link_f4:92:bf:30:00:01_f2:18:98:77:66:55"
+      ]
+    },
+    "20": {
+      "vlan_id": 20,
+      "name": "Servers & Lab",
+      "subnet": "10.10.20.1/24",
+      "color": "#8b5cf6",
+      "isolated": false,
+      "native_port_count": 3,
+      "tagged_port_count": 6,
+      "blocked_port_count": 12,
+      "client_count": 5,
+      "native_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 1,
+          "port_name": "Port 1 - Pi-hole DNS",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 1,
+          "port_name": "Proxmox-Node-01 (Trunk)",
+          "profile_name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 2,
+          "port_name": "Synology-NAS-RS1221",
+          "profile_name": "Port Override / Default",
+          "up": true
+        }
+      ],
+      "tagged_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 7,
+          "port_name": "Port 7 - WAN3 (U-LTE-Pro 5G Failover)",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 11,
+          "port_name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 24,
+          "port_name": "Downlink to USW-Enterprise-8-Office",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 25,
+          "port_name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 1,
+          "port_name": "Dev-Workstation-Linux",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 9,
+          "port_name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+          "profile_name": "Port Override / Default",
+          "up": true
+        }
+      ],
+      "blocked_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 2,
+          "port_name": "Port 2 - UPS Mgmt Card",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 5,
+          "port_name": "Exec-Workstation-MacStudio",
+          "profile_name": "Corporate Access Only (VLAN 10)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 8,
+          "port_name": "Philips-Hue & Lutron-Bridge",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 12,
+          "port_name": "G5-Pro-Front-Driveway",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 13,
+          "port_name": "G5-Bullet-Backyard",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 18,
+          "port_name": "Conference-Room-Walljack (Disabled)",
+          "profile_name": "Disabled",
+          "up": false,
+          "reason": "Port is administratively disabled"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 22,
+          "port_name": "Uplink to U6-Pro-MainFloor",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 2,
+          "port_name": "Office-LaserJet-Printer",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 3,
+          "port_name": "Guest-Kiosk-Terminal",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 8,
+          "port_name": "Uplink to U6-Enterprise-Office",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:01",
+          "device_name": "U6-Pro-MainFloor",
+          "port_idx": 1,
+          "port_name": "GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:02",
+          "device_name": "U6-Enterprise-Office",
+          "port_idx": 1,
+          "port_name": "2.5GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        }
+      ],
+      "allowed_link_ids": [
+        "link_f4:92:bf:10:00:01_f4:92:bf:20:00:01",
+        "link_f4:92:bf:20:00:01_f4:92:bf:20:00:02",
+        "link_f4:92:bf:10:00:01_00:11:32:aa:bb:01",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:01",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:10:01:03",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:03",
+        "link_f4:92:bf:20:00:02_3c:22:fb:99:88:77"
+      ],
+      "blocked_link_ids": [
+        "link_f4:92:bf:20:00:01_f4:92:bf:30:00:01",
+        "link_f4:92:bf:20:00:02_f4:92:bf:30:00:02",
+        "link_f4:92:bf:20:00:01_a8:51:ab:00:11:22",
+        "link_f4:92:bf:20:00:01_ec:b5:fa:01:02:03",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:01",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:02",
+        "link_f4:92:bf:20:00:02_ac:cc:8e:30:11:22",
+        "link_f4:92:bf:30:00:02_bc:d0:74:12:34:56",
+        "link_f4:92:bf:30:00:01_44:65:0d:aa:bb:cc",
+        "link_f4:92:bf:30:00:01_f2:18:98:77:66:55"
+      ]
+    },
+    "30": {
+      "vlan_id": 30,
+      "name": "IoT & Smart Home",
+      "subnet": "10.10.30.1/24",
+      "color": "#f59e0b",
+      "isolated": true,
+      "native_port_count": 2,
+      "tagged_port_count": 9,
+      "blocked_port_count": 10,
+      "client_count": 3,
+      "native_ports": [
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 8,
+          "port_name": "Philips-Hue & Lutron-Bridge",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 2,
+          "port_name": "Office-LaserJet-Printer",
+          "profile_name": "Port Override / Default",
+          "up": true
+        }
+      ],
+      "tagged_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 7,
+          "port_name": "Port 7 - WAN3 (U-LTE-Pro 5G Failover)",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 11,
+          "port_name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 22,
+          "port_name": "Uplink to U6-Pro-MainFloor",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 24,
+          "port_name": "Downlink to USW-Enterprise-8-Office",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 25,
+          "port_name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 8,
+          "port_name": "Uplink to U6-Enterprise-Office",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 9,
+          "port_name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:01",
+          "device_name": "U6-Pro-MainFloor",
+          "port_idx": 1,
+          "port_name": "GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:02",
+          "device_name": "U6-Enterprise-Office",
+          "port_idx": 1,
+          "port_name": "2.5GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        }
+      ],
+      "blocked_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 1,
+          "port_name": "Port 1 - Pi-hole DNS",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 2,
+          "port_name": "Port 2 - UPS Mgmt Card",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 1,
+          "port_name": "Proxmox-Node-01 (Trunk)",
+          "profile_name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 2,
+          "port_name": "Synology-NAS-RS1221",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 5,
+          "port_name": "Exec-Workstation-MacStudio",
+          "profile_name": "Corporate Access Only (VLAN 10)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 12,
+          "port_name": "G5-Pro-Front-Driveway",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 13,
+          "port_name": "G5-Bullet-Backyard",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 18,
+          "port_name": "Conference-Room-Walljack (Disabled)",
+          "profile_name": "Disabled",
+          "up": false,
+          "reason": "Port is administratively disabled"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 1,
+          "port_name": "Dev-Workstation-Linux",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 3,
+          "port_name": "Guest-Kiosk-Terminal",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        }
+      ],
+      "allowed_link_ids": [
+        "link_f4:92:bf:10:00:01_f4:92:bf:20:00:01",
+        "link_f4:92:bf:20:00:01_f4:92:bf:20:00:02",
+        "link_f4:92:bf:20:00:01_f4:92:bf:30:00:01",
+        "link_f4:92:bf:20:00:02_f4:92:bf:30:00:02",
+        "link_f4:92:bf:20:00:01_ec:b5:fa:01:02:03",
+        "link_f4:92:bf:20:00:02_ac:cc:8e:30:11:22",
+        "link_f4:92:bf:30:00:01_44:65:0d:aa:bb:cc"
+      ],
+      "blocked_link_ids": [
+        "link_f4:92:bf:10:00:01_00:11:32:aa:bb:01",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:01",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:10:01:03",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:03",
+        "link_f4:92:bf:20:00:01_a8:51:ab:00:11:22",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:01",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:02",
+        "link_f4:92:bf:20:00:02_3c:22:fb:99:88:77",
+        "link_f4:92:bf:30:00:02_bc:d0:74:12:34:56",
+        "link_f4:92:bf:30:00:01_f2:18:98:77:66:55"
+      ]
+    },
+    "40": {
+      "vlan_id": 40,
+      "name": "Security Cameras (Protect)",
+      "subnet": "10.10.40.1/24",
+      "color": "#ef4444",
+      "isolated": true,
+      "native_port_count": 2,
+      "tagged_port_count": 3,
+      "blocked_port_count": 16,
+      "client_count": 2,
+      "native_ports": [
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 12,
+          "port_name": "G5-Pro-Front-Driveway",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 13,
+          "port_name": "G5-Bullet-Backyard",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true
+        }
+      ],
+      "tagged_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 7,
+          "port_name": "Port 7 - WAN3 (U-LTE-Pro 5G Failover)",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 11,
+          "port_name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 25,
+          "port_name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        }
+      ],
+      "blocked_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 1,
+          "port_name": "Port 1 - Pi-hole DNS",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 2,
+          "port_name": "Port 2 - UPS Mgmt Card",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 1,
+          "port_name": "Proxmox-Node-01 (Trunk)",
+          "profile_name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 2,
+          "port_name": "Synology-NAS-RS1221",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 5,
+          "port_name": "Exec-Workstation-MacStudio",
+          "profile_name": "Corporate Access Only (VLAN 10)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 8,
+          "port_name": "Philips-Hue & Lutron-Bridge",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 18,
+          "port_name": "Conference-Room-Walljack (Disabled)",
+          "profile_name": "Disabled",
+          "up": false,
+          "reason": "Port is administratively disabled"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 22,
+          "port_name": "Uplink to U6-Pro-MainFloor",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 24,
+          "port_name": "Downlink to USW-Enterprise-8-Office",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 1,
+          "port_name": "Dev-Workstation-Linux",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 2,
+          "port_name": "Office-LaserJet-Printer",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 3,
+          "port_name": "Guest-Kiosk-Terminal",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 8,
+          "port_name": "Uplink to U6-Enterprise-Office",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 9,
+          "port_name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:01",
+          "device_name": "U6-Pro-MainFloor",
+          "port_idx": 1,
+          "port_name": "GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:02",
+          "device_name": "U6-Enterprise-Office",
+          "port_idx": 1,
+          "port_name": "2.5GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'WiFi AP Trunk (Blocks Cameras & Servers)'"
+        }
+      ],
+      "allowed_link_ids": [
+        "link_f4:92:bf:10:00:01_f4:92:bf:20:00:01",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:01",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:02"
+      ],
+      "blocked_link_ids": [
+        "link_f4:92:bf:20:00:01_f4:92:bf:20:00:02",
+        "link_f4:92:bf:20:00:01_f4:92:bf:30:00:01",
+        "link_f4:92:bf:20:00:02_f4:92:bf:30:00:02",
+        "link_f4:92:bf:10:00:01_00:11:32:aa:bb:01",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:01",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:10:01:03",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:03",
+        "link_f4:92:bf:20:00:01_a8:51:ab:00:11:22",
+        "link_f4:92:bf:20:00:01_ec:b5:fa:01:02:03",
+        "link_f4:92:bf:20:00:02_3c:22:fb:99:88:77",
+        "link_f4:92:bf:20:00:02_ac:cc:8e:30:11:22",
+        "link_f4:92:bf:30:00:02_bc:d0:74:12:34:56",
+        "link_f4:92:bf:30:00:01_44:65:0d:aa:bb:cc",
+        "link_f4:92:bf:30:00:01_f2:18:98:77:66:55"
+      ]
+    },
+    "99": {
+      "vlan_id": 99,
+      "name": "Guest Network",
+      "subnet": "172.16.99.1/24",
+      "color": "#06b6d4",
+      "isolated": true,
+      "native_port_count": 1,
+      "tagged_port_count": 9,
+      "blocked_port_count": 11,
+      "client_count": 1,
+      "native_ports": [
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 3,
+          "port_name": "Guest-Kiosk-Terminal",
+          "profile_name": "Port Override / Default",
+          "up": true
+        }
+      ],
+      "tagged_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 7,
+          "port_name": "Port 7 - WAN3 (U-LTE-Pro 5G Failover)",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 11,
+          "port_name": "SFP+ 11 - Downlink to USW-Pro-24-PoE",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 22,
+          "port_name": "Uplink to U6-Pro-MainFloor",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 24,
+          "port_name": "Downlink to USW-Enterprise-8-Office",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 25,
+          "port_name": "SFP+ 25 - Uplink to UDM-Pro-Core",
+          "profile_name": "All (Full Trunk)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 8,
+          "port_name": "Uplink to U6-Enterprise-Office",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 9,
+          "port_name": "SFP+ 9 - Uplink to USW-Pro-24-PoE",
+          "profile_name": "Port Override / Default",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:01",
+          "device_name": "U6-Pro-MainFloor",
+          "port_idx": 1,
+          "port_name": "GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        },
+        {
+          "device_mac": "f4:92:bf:30:00:02",
+          "device_name": "U6-Enterprise-Office",
+          "port_idx": 1,
+          "port_name": "2.5GbE Uplink",
+          "profile_name": "WiFi AP Trunk (Blocks Cameras & Servers)",
+          "up": true
+        }
+      ],
+      "blocked_ports": [
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 1,
+          "port_name": "Port 1 - Pi-hole DNS",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:10:00:01",
+          "device_name": "UDM-Pro-Core",
+          "port_idx": 2,
+          "port_name": "Port 2 - UPS Mgmt Card",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 1,
+          "port_name": "Proxmox-Node-01 (Trunk)",
+          "profile_name": "Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Proxmox Hypervisor Trunk (Mgmt + Corp + Servers)'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 2,
+          "port_name": "Synology-NAS-RS1221",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 5,
+          "port_name": "Exec-Workstation-MacStudio",
+          "profile_name": "Corporate Access Only (VLAN 10)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Corporate Access Only (VLAN 10)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 8,
+          "port_name": "Philips-Hue & Lutron-Bridge",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 12,
+          "port_name": "G5-Pro-Front-Driveway",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 13,
+          "port_name": "G5-Bullet-Backyard",
+          "profile_name": "Camera Access Only (VLAN 40)",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Camera Access Only (VLAN 40)')"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:01",
+          "device_name": "USW-Pro-24-PoE-Rack",
+          "port_idx": 18,
+          "port_name": "Conference-Room-Walljack (Disabled)",
+          "profile_name": "Disabled",
+          "up": false,
+          "reason": "Port is administratively disabled"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 1,
+          "port_name": "Dev-Workstation-Linux",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Explicitly restricted/excluded on port or profile 'Port Override / Default'"
+        },
+        {
+          "device_mac": "f4:92:bf:20:00:02",
+          "device_name": "USW-Enterprise-8-Office",
+          "port_idx": 2,
+          "port_name": "Office-LaserJet-Printer",
+          "profile_name": "Port Override / Default",
+          "up": true,
+          "reason": "Blocked by Access Port configuration ('Block All Tagged VLANs' / 'Port Override / Default')"
+        }
+      ],
+      "allowed_link_ids": [
+        "link_f4:92:bf:10:00:01_f4:92:bf:20:00:01",
+        "link_f4:92:bf:20:00:01_f4:92:bf:20:00:02",
+        "link_f4:92:bf:20:00:01_f4:92:bf:30:00:01",
+        "link_f4:92:bf:20:00:02_f4:92:bf:30:00:02",
+        "link_f4:92:bf:30:00:01_f2:18:98:77:66:55"
+      ],
+      "blocked_link_ids": [
+        "link_f4:92:bf:10:00:01_00:11:32:aa:bb:01",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:01",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:20:01:02",
+        "link_vm_00:11:32:aa:bb:02_52:54:00:10:01:03",
+        "link_f4:92:bf:20:00:01_00:11:32:aa:bb:03",
+        "link_f4:92:bf:20:00:01_a8:51:ab:00:11:22",
+        "link_f4:92:bf:20:00:01_ec:b5:fa:01:02:03",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:01",
+        "link_f4:92:bf:20:00:01_74:83:c2:40:00:02",
+        "link_f4:92:bf:20:00:02_3c:22:fb:99:88:77",
+        "link_f4:92:bf:20:00:02_ac:cc:8e:30:11:22",
+        "link_f4:92:bf:30:00:02_bc:d0:74:12:34:56",
+        "link_f4:92:bf:30:00:01_44:65:0d:aa:bb:cc"
+      ]
+    }
+  },
+  "traffic_rules": [
+    {
+      "_id": "tr_block_iot_to_corp",
+      "description": "Block IoT & Cameras from RFC1918 Corporate & Servers",
+      "enabled": true,
+      "action": "BLOCK",
+      "matching_target": "NETWORK",
+      "source_vlans": [
+        30,
+        40
+      ],
+      "dest_vlans": [
+        1,
+        10,
+        20
+      ]
+    },
+    {
+      "_id": "tr_guest_isolation",
+      "description": "Isolate Guest VLAN 99 from all internal VLANs",
+      "enabled": true,
+      "action": "BLOCK",
+      "matching_target": "NETWORK",
+      "source_vlans": [
+        99
+      ],
+      "dest_vlans": [
+        1,
+        10,
+        20,
+        30,
+        40
+      ]
+    }
+  ],
+  "wan_config": {
+    "max_supported_isps": 8,
+    "gateway_mac": "f4:92:bf:10:00:01",
+    "gateway_name": "UDM-Pro-Core",
+    "active_failover_state": "normal",
+    "failover_detection_target": "1.1.1.1 / 8.8.8.8 (Echo SLA)",
+    "isps": [
+      {
+        "id": "isp_wan1",
+        "wan_slot": "WAN1",
+        "name": "AT&T Dedicated Fiber 2.5G",
+        "provider": "AT&T Enterprise Fiber",
+        "role": "primary",
+        "policy_mode": "Primary Active (Weighted ECMP 85%)",
+        "gateway_port": 9,
+        "speed_down_mbps": 2500,
+        "speed_up_mbps": 2500,
+        "medium": "Single-Mode Fiber ONT \u2192 Cat6A 2.5G WAN1",
+        "public_ip": "99.142.88.14",
+        "latency_ms": 4,
+        "loss_threshold_pct": 5,
+        "metered": false,
+        "status": "active",
+        "allowed_vlans": [
+          1,
+          10,
+          20,
+          30,
+          40,
+          99
+        ],
+        "allowed_device_tiers": [
+          "critical",
+          "standard",
+          "restricted"
+        ],
+        "wan_id": "WAN1",
+        "priority": 1,
+        "gateway_mac": "f4:92:bf:10:00:01",
+        "failover_policy": "Primary Active (Weighted ECMP 85%)",
+        "sla_latency_threshold_ms": 95,
+        "sla_packet_loss_pct": 5.0
+      },
+      {
+        "id": "isp_wan2",
+        "wan_slot": "WAN2",
+        "name": "Comcast Business DOCSIS 3.1",
+        "provider": "Comcast Business Cable",
+        "role": "failover_tier_1",
+        "policy_mode": "Tier-1 Hot-Standby Failover (Blocks Guest & Cameras)",
+        "gateway_port": 10,
+        "speed_down_mbps": 1000,
+        "speed_up_mbps": 150,
+        "medium": "DOCSIS 3.1 Coax \u2192 SFP+ RJ45 WAN2",
+        "public_ip": "73.210.41.190",
+        "latency_ms": 14,
+        "loss_threshold_pct": 5,
+        "metered": false,
+        "status": "standby",
+        "allowed_vlans": [
+          1,
+          10,
+          20,
+          30
+        ],
+        "allowed_device_tiers": [
+          "critical",
+          "standard"
+        ],
+        "wan_id": "WAN2",
+        "priority": 2,
+        "gateway_mac": "f4:92:bf:10:00:01",
+        "failover_policy": "Tier-1 Hot-Standby Failover (Blocks Guest & Cameras)",
+        "sla_latency_threshold_ms": 95,
+        "sla_packet_loss_pct": 5.0
+      },
+      {
+        "id": "isp_wan3",
+        "wan_slot": "WAN3",
+        "name": "UniFi U-LTE-Pro / AT&T 5G",
+        "provider": "AT&T 5G Cellular (Metered)",
+        "role": "failover_tier_2",
+        "policy_mode": "Tier-2 Metered LTE/5G Failover (Critical Devices Only)",
+        "gateway_port": 7,
+        "speed_down_mbps": 300,
+        "speed_up_mbps": 50,
+        "medium": "5G Sub-6 / LTE Cat18 PoE Failover (WAN3)",
+        "public_ip": "166.137.12.88",
+        "latency_ms": 38,
+        "loss_threshold_pct": 10,
+        "metered": true,
+        "status": "standby",
+        "allowed_vlans": [
+          1,
+          10,
+          20
+        ],
+        "allowed_device_tiers": [
+          "critical"
+        ],
+        "wan_id": "WAN3",
+        "priority": 3,
+        "gateway_mac": "f4:92:bf:10:00:01",
+        "failover_policy": "Tier-2 Metered LTE/5G Failover (Critical Devices Only)",
+        "sla_latency_threshold_ms": 180,
+        "sla_packet_loss_pct": 10.0
+      },
+      {
+        "id": "isp_wan4",
+        "wan_slot": "WAN4",
+        "name": "Starlink Business LEO Dish",
+        "provider": "SpaceX Starlink Priority",
+        "role": "failover_tier_3",
+        "policy_mode": "Tier-3 Disaster Recovery Satellite (Critical Ops Only)",
+        "gateway_port": 8,
+        "speed_down_mbps": 220,
+        "speed_up_mbps": 25,
+        "medium": "LEO Satellite Terminal \u2192 Cat6 RJ45 WAN4",
+        "public_ip": "143.131.64.201",
+        "latency_ms": 46,
+        "loss_threshold_pct": 12,
+        "metered": true,
+        "status": "standby",
+        "allowed_vlans": [
+          1,
+          10,
+          20
+        ],
+        "allowed_device_tiers": [
+          "critical"
+        ],
+        "wan_id": "WAN4",
+        "priority": 4,
+        "gateway_mac": "f4:92:bf:10:00:01",
+        "failover_policy": "Tier-3 Disaster Recovery Satellite (Critical Ops Only)",
+        "sla_latency_threshold_ms": 180,
+        "sla_packet_loss_pct": 12.0
+      }
+    ]
+  }
+}

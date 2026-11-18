@@ -1,0 +1,156 @@
+# UniFi Network & VLAN Layer Mapper
+
+An interactive Python tool and local web application for mapping, documenting, pre-planning, and provisioning Ubiquiti UniFi networks. It connects to a UniFi OS Console (or standalone UniFi Network Server) via API Key or local admin credentials, analyzes VLANs, switch port profiles, per-port native/tagged/blocked VLAN permissions, physical uplinks, wireless SSIDs, active clients, and multi-WAN ISP policies, and renders a self-contained interactive HTML/SVG map.
+
+---
+
+## Features
+
+- **Interactive Topology Map:** Draggable device, ISP, and client nodes with per-layer layout persistence, VLAN layer isolation, and WAN failover simulation.
+- **Stacked VLAN Layers (3D Planes):** Visualizes each VLAN as an isolated plane showing participating devices and clients.
+- **Port & Blocked VLAN Matrix:** Full per-port breakdown of native, tagged, and blocked VLANs across gateways, switches, and APs.
+- **Pre-Planning Studio (IPAM & VLANs):** Design planned VLANs, IP addressing, hardware, and Multi-WAN ISP failover policies (starts with Primary ISP by default, with an **Edit** modal for speeds, IPs, medium, SLA thresholds, and metered status).
+- **Config Export & Docs:** Spreadsheet-style review tables for Summary, VLANs, Devices, Port Matrix, WLANs, WAN ISPs, and Clients—with one-click export to **Excel Workbook (`.xls`)**, **Full/Section `.csv`**, **Copy for Sheets (TSV)**, and **Print / PDF**.
+- **Export & Import VLANs:** Export current VLANs to JSON or import VLANs from a `.json` file (supports VLAN arrays, `{ "vlans": [...] }`, templates, or full planned blueprint JSONs).
+- **Stack Cloning & Preconfiguration:** Clone networks, switch port profiles, WiFi SSIDs, firewall/traffic rules, and device `port_overrides` from one UniFi controller to another (with automatic `_id` remapping, `--device-map` support, and `--dry-run` previews)—available via both CLI and the **`Provision / Clone`** modal in the web UI.
+- **Collapsible Sidebars:** Both the **VLAN Layers** (left) and **Port & VLAN Inspector** (right) panels can be collapsed to side tabs to maximize canvas space.
+
+---
+
+## Project Structure
+
+| File | Description |
+| :--- | :--- |
+| `unifi_mapper.py` | CLI entry point and built-in local HTTP server (`--serve`) with `/api/connect`, `/api/sync`, `/api/template`, and `/api/starter-template`. |
+| `unifi_client.py` | UniFi OS / Network API client (auth via `X-API-KEY` or local admin + `X-CSRF-Token`), read/write endpoints, and `--demo` data generator. |
+| `topology_analyzer.py` | Normalizes raw controller JSON into VLAN layers, per-port permissions, links, and Multi-WAN ISP policies. |
+| `unifi_provisioner.py` | Ordered stack provisioner (`StackProvisioner`), ID remapper, device matcher, and VLAN/port-profile template utilities. |
+| `html_renderer.py` | Generates the standalone interactive HTML/SVG/CSS/JS application. |
+| `.env.example` | Sample environment variable configuration. |
+| `requirements.txt` | Python dependencies (`requests`, `urllib3`, `python-dotenv`). |
+
+---
+
+## Setup & Installation
+
+1. **Clone the repository and install dependencies:**
+   ```bash
+   python3 -m pip install -r requirements.txt
+   ```
+   *(Note: `unifi_client.py` uses Python's built-in `urllib.request` and `http.cookiejar`, so core functionality works even with minimal dependencies; `python-dotenv` is used for `.env` loading.)*
+
+2. **Configure credentials (optional):**
+   Copy `.env.example` to `.env` and fill in your controller details:
+   ```bash
+   cp .env.example .env
+   ```
+   ```env
+   UNIFI_HOST=https://192.168.1.1
+   UNIFI_SITE=default
+
+   # Option 1: UniFi OS API Key
+   UNIFI_API_KEY=
+
+   # Option 2: Local Admin Credentials (recommended for write/provisioning operations)
+   UNIFI_USERNAME=
+   UNIFI_PASSWORD=
+
+   UNIFI_VERIFY_SSL=false
+   ```
+
+---
+
+## Usage
+
+### 1. Launch the Web UI (Live Server Mode)
+Starts with an empty topology by default (no demo data loaded unless `--demo` is passed). Connect to a controller using **Login** or **API Key** in the top-right header:
+```bash
+python3 unifi_mapper.py --serve --open
+```
+To start on a custom port or pre-load demo data:
+```bash
+python3 unifi_mapper.py --serve --port 8765 --demo --open
+```
+
+### 2. Fetch & Map a Live Controller (CLI)
+```bash
+# Using Local Admin Credentials
+python3 unifi_mapper.py --host https://192.168.1.1 --username admin --password 'YOUR_PASSWORD' --open
+
+# Using an API Key
+python3 unifi_mapper.py --host https://192.168.1.1 --api-key 'YOUR_API_KEY' --open
+```
+
+### 3. Read Existing VLANs & Switch Port Profiles
+```bash
+python3 unifi_mapper.py \
+  --host https://192.168.1.1 --username admin --password 'YOUR_PASSWORD' \
+  --list-vlans --list-port-profiles
+```
+
+### 4. Preconfigure & Apply VLANs and Port Profiles
+Templates use human-friendly VLAN IDs or names (`native_vlan`, `tagged_vlans`, `excluded_vlans`) instead of controller-specific `_id`s:
+
+```bash
+# Export existing VLANs & port profiles into an editable template
+python3 unifi_mapper.py \
+  --host https://192.168.1.1 --username admin --password 'YOUR_PASSWORD' \
+  --export-template stack_template.json
+
+# Or generate a starter template from scratch
+python3 unifi_mapper.py --init-template my_vlans_profiles.json
+
+# Preview changes with --dry-run
+python3 unifi_mapper.py \
+  --apply-config my_vlans_profiles.json \
+  --target-host https://192.168.50.1 --target-username admin --target-password 'TARGET_PASS' \
+  --dry-run
+
+# Apply live (omit --dry-run)
+python3 unifi_mapper.py \
+  --apply-config my_vlans_profiles.json \
+  --target-host https://192.168.50.1 --target-username admin --target-password 'TARGET_PASS'
+```
+
+### 5. Clone One UniFi Stack to Another
+Clones in dependency order: `networks` → `port_profiles` → `wlans` → `firewall_rules` → `traffic_rules` → `port_overrides`.
+
+```bash
+# Dry-run preview from live source to live target
+python3 unifi_mapper.py \
+  --host https://192.168.1.1 --username admin --password 'SRC_PASS' \
+  --target-host https://192.168.50.1 --target-username admin --target-password 'TGT_PASS' \
+  --dry-run
+
+# Apply from an exported raw JSON with a device MAC/name mapping file
+python3 unifi_mapper.py \
+  --from-json source_raw.json \
+  --target-host https://192.168.50.1 --target-username admin --target-password 'TGT_PASS' \
+  --device-map device_map.json \
+  --export-sync-report sync_report.json
+```
+
+Example `device_map.json`:
+```json
+{
+  "UDM-Pro-Core": "Branch-UDM",
+  "f4:92:bf:10:00:02": "aa:bb:cc:00:00:02"
+}
+```
+
+### 6. Export Raw or Analyzed JSON
+```bash
+python3 unifi_mapper.py \
+  --host https://192.168.1.1 --username admin --password 'YOUR_PASSWORD' \
+  --export-raw raw_dump.json \
+  --export-topology analyzed_topology.json
+```
+
+---
+
+## Controller Compatibility & Notes
+
+- **UniFi Consoles & Controllers:** Works with UniFi OS Consoles (UDM, UDM-Pro, UDM-SE, UDM-Pro-Max, UCG-Ultra, UCG-Max, UDW, UniFi Express, Cloud Key Gen2+) and standalone/legacy UniFi Network Servers.
+- **Cross-Model Cloning:** Logical configs (VLANs, port profiles, SSIDs, firewall/traffic rules) transfer across different UniFi gateway/controller models. For `port_overrides`, only map devices with compatible physical port layouts (e.g., avoid cloning a 10-port UDM-Pro's `port_overrides` onto a 4-port UCG or a Cloud Key without a matching gateway).
+- **Write Permissions:** For provisioning (`--apply-config` or cloning), local admin username/password login (which uses session cookies + `X-CSRF-Token`) is recommended, as some UniFi OS API keys are read-only depending on firmware version.
+- **WiFi Passphrases:** UniFi controllers may redact `x_passphrase` on read; if creating new non-open SSIDs on a target controller, verify or supply passphrases as needed.
