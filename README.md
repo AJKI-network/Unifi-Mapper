@@ -14,6 +14,7 @@ An interactive Python tool and local web application for mapping, documenting, p
 - **Export & Import VLANs:** Export current VLANs to JSON or import VLANs from a `.json` file (supports VLAN arrays, `{ "vlans": [...] }`, templates, or full planned blueprint JSONs).
 - **Stack Cloning & Preconfiguration:** Clone networks, switch port profiles, WiFi SSIDs, firewall/traffic rules, and device `port_overrides` from one UniFi controller to another (with automatic `_id` remapping, `--device-map` support, and `--dry-run` previews)—available via both CLI and the **`Provision / Clone`** modal in the web UI.
 - **Hardware & Controller Compatibility Checker:** Pre-flight checks when migrating between different UniFi controllers or hardware models (validates gateway/Cloud Key parity, per-device port counts, PoE support, SFP+ ports, v2 traffic rules, WLAN passphrases, and Multi-WAN capacity) via `--check-compatibility` or **`Check Compatibility`** in the **`Provision / Clone`** modal.
+- **Approximate Network Capacity Calculator:** Interactive UniFi Console sizing calculator (`Capacity Calculator` tab) that estimates managed device load, client capacity & AP density, IDS/IPS throughput vs. WAN speed, UniFi Protect camera/NVR storage (TB), and PoE power budget (W), with one-click loading from the active map.
 - **Collapsible Sidebars:** Both the **VLAN Layers** (left) and **Port & VLAN Inspector** (right) panels can be collapsed to side tabs to maximize canvas space.
 
 ---

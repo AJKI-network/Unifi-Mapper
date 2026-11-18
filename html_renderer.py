@@ -767,6 +767,56 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       user-select: text;
     }}
 
+    /* Network Capacity Calculator View */
+    #capacity-view {{
+      display: none;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 28px 40px 28px;
+      user-select: text;
+    }}
+
+    .cap-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }}
+
+    .cap-card {{
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      min-width: 0;
+      overflow: hidden;
+    }}
+
+    .cap-card h3 {{
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: var(--text-primary);
+    }}
+
+    .cap-meter {{
+      width: 100%;
+      height: 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0;
+    }}
+
+    .cap-meter-fill {{
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }}
+
     .export-toolbar {{
       display: flex;
       justify-content: space-between;
@@ -1475,6 +1525,9 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       <button class="view-tab" onclick="switchView('export')" id="tab-export">
         &#x1F4CA; Config Export &amp; Docs
       </button>
+      <button class="view-tab" onclick="switchView('capacity')" id="tab-capacity">
+        &#x1F9EE; Capacity Calculator
+      </button>
     </div>
 
     <div class="header-right">
@@ -1642,6 +1695,11 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       <!-- View 5: Full Config Spreadsheet Export & Documentation -->
       <div id="export-view">
         <div id="export-container"></div>
+      </div>
+
+      <!-- View 6: Approximate Network Capacity Calculator -->
+      <div id="capacity-view">
+        <div id="capacity-container"></div>
       </div>
     </main>
 
@@ -2318,6 +2376,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       document.getElementById('matrix-view').style.display = viewName === 'matrix' ? 'block' : 'none';
       document.getElementById('planning-view').style.display = viewName === 'planning' ? 'block' : 'none';
       document.getElementById('export-view').style.display = viewName === 'export' ? 'block' : 'none';
+      document.getElementById('capacity-view').style.display = viewName === 'capacity' ? 'block' : 'none';
 
       renderAll();
     }}
@@ -2360,6 +2419,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         renderPlanningStudio();
       }} else if (currentView === 'export') {{
         renderExportDocsView();
+      }} else if (currentView === 'capacity') {{
+        renderCapacityCalculator();
       }}
       renderInspector();
     }}
@@ -8111,6 +8172,234 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       }});
 
       container.innerHTML = html;
+    }}
+
+    /* Approximate Network Capacity Calculator (UniFi Console Sizing) */
+    const UNIFI_CONSOLE_SPECS = [
+      {{ id: 'UX', name: 'UniFi Express (UX)', maxDevices: 5, maxClients: 60, idsMbps: 1000, maxHdCams: 0, protect: false }},
+      {{ id: 'UCGULTRA', name: 'Cloud Gateway Ultra (UCG-Ultra)', maxDevices: 30, maxClients: 300, idsMbps: 1000, maxHdCams: 0, protect: false }},
+      {{ id: 'UCGMAX', name: 'Cloud Gateway Max (UCG-Max)', maxDevices: 30, maxClients: 300, idsMbps: 1500, maxHdCams: 15, protect: true }},
+      {{ id: 'UCGFIBER', name: 'Cloud Gateway Fiber (UCG-Fiber)', maxDevices: 50, maxClients: 500, idsMbps: 5000, maxHdCams: 15, protect: true }},
+      {{ id: 'UCKG2P', name: 'Cloud Key Gen2+ (External Gateway)', maxDevices: 40, maxClients: 1000, idsMbps: 0, maxHdCams: 24, protect: true }},
+      {{ id: 'UDMPRO', name: 'Dream Machine Pro (UDM-Pro)', maxDevices: 100, maxClients: 1000, idsMbps: 3500, maxHdCams: 24, protect: true }},
+      {{ id: 'UDMSE', name: 'Dream Machine SE (UDM-SE)', maxDevices: 100, maxClients: 1000, idsMbps: 3500, maxHdCams: 24, protect: true }},
+      {{ id: 'UDMPROMAX', name: 'Dream Machine Pro Max (UDM-Pro-Max)', maxDevices: 200, maxClients: 2000, idsMbps: 5000, maxHdCams: 50, protect: true }},
+    ];
+
+    let capState = {{
+      consoleId: 'UDMPRO',
+      switches: 2,
+      aps: 4,
+      clients: 80,
+      camHd: 4,
+      cam2k: 2,
+      cam4k: 0,
+      retentionDays: 14,
+      idsIps: true,
+    }};
+
+    function loadCapacityFromTopology() {{
+      const devs = TOPOLOGY.devices || [];
+      const swCount = devs.filter(d => d.role === 'switch').length;
+      const apCount = devs.filter(d => d.role === 'ap').length;
+      const gw = devs.find(d => d.role === 'gateway');
+      if (gw && gw.model) {{
+        const m = gw.model.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const found = UNIFI_CONSOLE_SPECS.find(c => c.id === m);
+        if (found) capState.consoleId = found.id;
+      }}
+      capState.switches = swCount;
+      capState.aps = apCount;
+      capState.clients = (TOPOLOGY.clients || []).length;
+      renderCapacityCalculator();
+    }}
+
+    function updateCapacityInput(field, val) {{
+      if (field === 'consoleId') capState.consoleId = val;
+      else if (field === 'idsIps') capState.idsIps = !!val;
+      else capState[field] = Math.max(0, parseInt(val, 10) || 0);
+      renderCapacityCalculator();
+    }}
+
+    function renderCapacityCalculator() {{
+      const container = document.getElementById('capacity-container');
+      if (!container) return;
+
+      const spec = UNIFI_CONSOLE_SPECS.find(c => c.id === capState.consoleId) || UNIFI_CONSOLE_SPECS[5];
+      const totalDevices = capState.switches + capState.aps;
+      const hdEquivCams = capState.camHd + (capState.cam2k * 2) + (capState.cam4k * 3);
+      const totalCams = capState.camHd + capState.cam2k + capState.cam4k;
+
+      const devPct = spec.maxDevices > 0 ? Math.round((totalDevices / spec.maxDevices) * 100) : 100;
+      const cliPct = spec.maxClients > 0 ? Math.round((capState.clients / spec.maxClients) * 100) : 100;
+      const camPct = spec.maxHdCams > 0 ? Math.round((hdEquivCams / spec.maxHdCams) * 100) : (totalCams > 0 ? 100 : 0);
+      const overallPct = Math.max(devPct, cliPct, camPct);
+
+      const loadColor = overallPct > 90 ? '#ef4444' : (overallPct > 70 ? '#f59e0b' : '#10b981');
+      const loadLabel = overallPct > 90 ? 'Over / Near Capacity' : (overallPct > 70 ? 'Moderate Load' : 'Optimal Headroom');
+
+      // Protect storage calculation: HD ~1.5 Mbps, 2K ~4 Mbps, 4K ~8 Mbps
+      const totalBitrateMbps = (capState.camHd * 1.5) + (capState.cam2k * 4) + (capState.cam4k * 8);
+      const storageGbPerDay = (totalBitrateMbps * 86400) / (8 * 1000);
+      const totalStorageTb = (storageGbPerDay * capState.retentionDays) / 1000;
+
+      // Approximate PoE power budget (~13W per AP, ~7W per camera)
+      const estPoeWatts = (capState.aps * 13) + (totalCams * 7);
+      let poeSwitchRec = 'No PoE Switch Required';
+      if (estPoeWatts > 0 && estPoeWatts <= 42) poeSwitchRec = 'USW-Lite-8-PoE (52W) / USW-Lite-16-PoE (45W)';
+      else if (estPoeWatts <= 95) poeSwitchRec = 'USW-24-PoE (95W)';
+      else if (estPoeWatts <= 400) poeSwitchRec = 'USW-Pro-24-PoE (400W) or USW-Pro-Max-24-PoE (400W)';
+      else poeSwitchRec = 'USW-Pro-48-PoE (600W) or multiple PoE switches';
+
+      // Clients per AP density check
+      const clientsPerAp = capState.aps > 0 ? Math.round(capState.clients / capState.aps) : capState.clients;
+
+      // Primary WAN speed vs IDS/IPS
+      const activeIsp = getActiveWanIsp();
+      const wanDown = activeIsp ? (activeIsp.speed_down_mbps || 0) : 0;
+      const idsBottleneck = capState.idsIps && spec.idsMbps > 0 && wanDown > spec.idsMbps;
+
+      // Recommended console
+      const recConsole = UNIFI_CONSOLE_SPECS.find(c =>
+        c.maxDevices >= totalDevices &&
+        c.maxClients >= capState.clients &&
+        (totalCams === 0 || (c.protect && c.maxHdCams >= hdEquivCams))
+      );
+
+      const consoleOptions = UNIFI_CONSOLE_SPECS.map(c =>
+        `<option value="${{c.id}}" ${{c.id === capState.consoleId ? 'selected' : ''}}>${{escapeHtml(c.name)}}</option>`
+      ).join('');
+
+      container.innerHTML = `
+        <div class="export-toolbar">
+          <div>
+            <h2 style="font-size: 16px; color: var(--text-primary); margin-bottom: 4px;">&#x1F9EE; Approximate UniFi Network Capacity Calculator</h2>
+            <div style="font-size: 12px; color: var(--text-secondary);">
+              Estimate UniFi Console load, client density, IDS/IPS throughput, Protect NVR storage, and PoE power budget.
+            </div>
+          </div>
+          <div class="export-actions">
+            <button class="btn-auth btn-login" onclick="loadCapacityFromTopology()">&#x1F4E5; Load Counts from Current Map</button>
+          </div>
+        </div>
+
+        <div class="cap-grid">
+          <!-- Inputs Card -->
+          <div class="cap-card">
+            <h3>1. Hardware &amp; Workload Inputs</h3>
+            <div class="form-group">
+              <label for="cap-console">Target UniFi Console / Gateway</label>
+              <select id="cap-console" onchange="updateCapacityInput('consoleId', this.value)" style="width:100%; padding:8px; background:var(--bg-primary); color:var(--text-primary); border:1px solid var(--border); border-radius:6px;">
+                ${{consoleOptions}}
+              </select>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+              <div class="form-group">
+                <label>Switches</label>
+                <input type="number" min="0" value="${{capState.switches}}" onchange="updateCapacityInput('switches', this.value)" />
+              </div>
+              <div class="form-group">
+                <label>Access Points</label>
+                <input type="number" min="0" value="${{capState.aps}}" onchange="updateCapacityInput('aps', this.value)" />
+              </div>
+              <div class="form-group">
+                <label>Total Clients</label>
+                <input type="number" min="0" value="${{capState.clients}}" onchange="updateCapacityInput('clients', this.value)" />
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px;">
+              <div class="form-group">
+                <label>HD Cams</label>
+                <input type="number" min="0" value="${{capState.camHd}}" onchange="updateCapacityInput('camHd', this.value)" />
+              </div>
+              <div class="form-group">
+                <label>2K Cams</label>
+                <input type="number" min="0" value="${{capState.cam2k}}" onchange="updateCapacityInput('cam2k', this.value)" />
+              </div>
+              <div class="form-group">
+                <label>4K Cams</label>
+                <input type="number" min="0" value="${{capState.cam4k}}" onchange="updateCapacityInput('cam4k', this.value)" />
+              </div>
+              <div class="form-group">
+                <label>Retention (d)</label>
+                <input type="number" min="1" value="${{capState.retentionDays}}" onchange="updateCapacityInput('retentionDays', this.value)" />
+              </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" ${{capState.idsIps ? 'checked' : ''}} onchange="updateCapacityInput('idsIps', this.checked)" />
+              IDS / IPS Threat Management Enabled
+            </label>
+          </div>
+
+          <!-- Capacity Gauges Card -->
+          <div class="cap-card">
+            <h3>2. Estimated Console Resource Load &mdash; <span style="color:${{loadColor}}">${{loadLabel}} (${{overallPct}}%)</span></h3>
+
+            <div style="margin-bottom: 12px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px;">
+                <span>Managed UniFi Devices (Switches + APs)</span>
+                <strong>${{totalDevices}} / ${{spec.maxDevices}} (${{devPct}}%)</strong>
+              </div>
+              <div class="cap-meter"><div class="cap-meter-fill" style="width:${{Math.min(100, devPct)}}%; background:${{devPct > 90 ? '#ef4444' : (devPct > 70 ? '#f59e0b' : '#3b82f6')}};"></div></div>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px;">
+                <span>Connected Clients</span>
+                <strong>${{capState.clients}} / ${{spec.maxClients}} (${{cliPct}}%)</strong>
+              </div>
+              <div class="cap-meter"><div class="cap-meter-fill" style="width:${{Math.min(100, cliPct)}}%; background:${{cliPct > 90 ? '#ef4444' : (cliPct > 70 ? '#f59e0b' : '#10b981')}};"></div></div>
+              <div style="font-size:11px; color:${{clientsPerAp > 50 ? '#fca5a5' : 'var(--text-secondary)'}};">
+                Avg density: <strong>${{clientsPerAp}}</strong> clients/AP ${{capState.aps > 0 && clientsPerAp > 50 ? '(Consider adding more APs)' : ''}}
+              </div>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px;">
+                <span>UniFi Protect Camera Load (HD Equivalent: ${{hdEquivCams}})</span>
+                <strong>${{spec.protect ? `${{hdEquivCams}} / ${{spec.maxHdCams}} (${{camPct}}%)` : 'Not Supported on Console'}}</strong>
+              </div>
+              <div class="cap-meter"><div class="cap-meter-fill" style="width:${{Math.min(100, camPct)}}%; background:${{camPct > 90 ? '#ef4444' : '#8b5cf6'}};"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Summary & Recommendations -->
+        <div class="cap-grid">
+          <div class="cap-card">
+            <h3>3. Throughput, Protect Storage &amp; PoE Budget</h3>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:12px;">
+              <div style="background:var(--bg-primary); padding:10px; border-radius:8px; border:1px solid var(--border);">
+                <div style="color:var(--text-secondary); font-size:11px;">IDS/IPS Max Throughput</div>
+                <div style="font-size:16px; font-weight:700; margin-top:2px;">${{spec.idsMbps ? (spec.idsMbps >= 1000 ? (spec.idsMbps / 1000) + ' Gbps' : spec.idsMbps + ' Mbps') : 'External Gateway'}}</div>
+                ${{idsBottleneck ? `<div style="color:#fca5a5; font-size:10.5px; margin-top:3px;">&#x26A0; Below WAN1 speed (${{wanDown}} Mbps)</div>` : ''}}
+              </div>
+              <div style="background:var(--bg-primary); padding:10px; border-radius:8px; border:1px solid var(--border);">
+                <div style="color:var(--text-secondary); font-size:11px;">Protect NVR Storage (${{capState.retentionDays}}d)</div>
+                <div style="font-size:16px; font-weight:700; margin-top:2px;">${{totalStorageTb.toFixed(2)}} TB</div>
+                <div style="color:var(--text-secondary); font-size:10.5px; margin-top:3px;">~${{totalBitrateMbps.toFixed(1)}} Mbps continuous</div>
+              </div>
+              <div style="background:var(--bg-primary); padding:10px; border-radius:8px; border:1px solid var(--border); grid-column: span 2;">
+                <div style="color:var(--text-secondary); font-size:11px;">Estimated PoE Power Budget</div>
+                <div style="font-size:16px; font-weight:700; margin-top:2px;">~${{estPoeWatts}} W <span style="font-size:11px; font-weight:400; color:var(--text-secondary);">(${{capState.aps}} APs + ${{totalCams}} Cameras)</span></div>
+                <div style="color:#93c5fd; font-size:11px; margin-top:3px;">Suggested Switch Tier: ${{poeSwitchRec}}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cap-card">
+            <h3>4. Console Sizing Recommendation</h3>
+            <div style="font-size:13px; line-height:1.55; color:var(--text-secondary);">
+              ${{recConsole
+                ? `<div>Recommended minimum console for this workload:</div>
+                   <div style="font-size:16px; font-weight:700; color:#10b981; margin:6px 0;">${{escapeHtml(recConsole.name)}}</div>
+                   <div>Supports up to <strong>${{recConsole.maxDevices}}</strong> UniFi devices, <strong>${{recConsole.maxClients}}</strong> clients${{recConsole.protect ? `, and <strong>${{recConsole.maxHdCams}}</strong> HD-equivalent cameras` : ''}}.</div>`
+                : `<div style="color:#fca5a5; font-weight:700;">Workload exceeds a single UniFi Console's recommended limits.</div>
+                   <div style="margin-top:4px;">Consider offloading Protect to a dedicated <strong>UNVR / UNVR-Pro</strong> or using a <strong>UDM-Pro-Max / Cloud Key Enterprise</strong>.</div>`}}
+            </div>
+          </div>
+        </div>
+      `;
     }}
 
     function toggleRightInspector(forceShow) {{
