@@ -2744,7 +2744,9 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
               strokeColor = ltStyle.color;
             }}
             const dedTag = link.is_dedicated_isolated_line ? `🔒 DEDICATED V${{link.dedicated_isolated_vlan}} • ` : '';
-            statusBadgeText = `${{dedTag}}P${{link.source_port}}→P${{link.target_port}} (${{link.allowed_vlans.length}}V)`;
+            statusBadgeText = link.is_wireless
+              ? `${{dedTag}}AirLink Mesh (${{link.allowed_vlans.length}}V)`
+              : `${{dedTag}}P${{link.source_port}}→P${{link.target_port}} (${{link.allowed_vlans.length}}V)`;
           }} else if (link.kind === 'vm_guest_link') {{
             strokeColor = ltStyle.color;
           }} else {{

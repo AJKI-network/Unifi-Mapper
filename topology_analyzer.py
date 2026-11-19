@@ -743,23 +743,35 @@ class TopologyAnalyzer:
                 native_vlan = 1
                 tagged_vlans = [v for v in all_vlan_ids if v != 1]
 
-            speed_mbps = int(
-                uplink.get("speed")
-                or (parent_port["speed"] if parent_port else 1000)
-                or 1000
+            is_wireless_mesh = (
+                str(uplink.get("type") or "").lower() == "wireless"
+                or (d["role"] == "ap" and parent_dev["role"] == "ap")
             )
-            max_speed_mbps = int(
-                uplink.get("max_speed")
-                or max(
-                    parent_port.get("max_speed", speed_mbps) if parent_port else speed_mbps,
-                    local_port.get("max_speed", speed_mbps) if local_port else speed_mbps,
+
+            if is_wireless_mesh:
+                tx_r = int(uplink.get("tx_rate") or 0)
+                tx_mbps = int(tx_r / 1000) if tx_r > 5000 else tx_r
+                speed_mbps = int(uplink.get("speed") or tx_mbps or 866)
+                max_speed_mbps = speed_mbps
+                medium = uplink.get("media") or "WiFi Wireless Mesh (AirLink)"
+            else:
+                speed_mbps = int(
+                    uplink.get("speed")
+                    or (parent_port["speed"] if parent_port else 1000)
+                    or 1000
                 )
-            )
-            medium = (
-                uplink.get("media")
-                or (parent_port.get("media") if parent_port else None)
-                or ("SFP+ DAC / Fiber (10G)" if speed_mbps >= 10000 else "Cat6 RJ45 Copper")
-            )
+                max_speed_mbps = int(
+                    uplink.get("max_speed")
+                    or max(
+                        parent_port.get("max_speed", speed_mbps) if parent_port else speed_mbps,
+                        local_port.get("max_speed", speed_mbps) if local_port else speed_mbps,
+                    )
+                )
+                medium = (
+                    uplink.get("media")
+                    or (parent_port.get("media") if parent_port else None)
+                    or ("SFP+ DAC / Fiber (10G)" if speed_mbps >= 10000 else "Cat6 RJ45 Copper")
+                )
             tp_mbps = float(
                 uplink.get("throughput_mbps")
                 or (parent_port.get("throughput_mbps", 0) if parent_port else 0)
@@ -805,7 +817,7 @@ class TopologyAnalyzer:
                     f"{oversub}:1 Uplink Oversubscription ({downstream_cap} Mbps active downstream → {speed_mbps} Mbps uplink)"
                 )
 
-            if max_speed_mbps > speed_mbps:
+            if not is_wireless_mesh and max_speed_mbps > speed_mbps:
                 is_bottleneck = True
                 if severity == "optimal":
                     severity = "warning"
@@ -831,14 +843,16 @@ class TopologyAnalyzer:
             links.append({
                 "id": f"link_{parent_dev['mac']}_{d['mac']}",
                 "kind": "infrastructure",
+                "is_wireless": is_wireless_mesh,
+                "link_type": "wireless_mesh" if is_wireless_mesh else "wired",
                 "source": parent_dev["mac"],
                 "source_name": parent_dev["name"],
-                "source_port": parent_port_idx,
-                "source_port_name": parent_port["name"] if parent_port else f"Port {parent_port_idx}",
+                "source_port": None if is_wireless_mesh else parent_port_idx,
+                "source_port_name": "AirLink / Mesh" if is_wireless_mesh else (parent_port["name"] if parent_port else f"Port {parent_port_idx}"),
                 "target": d["mac"],
                 "target_name": d["name"],
-                "target_port": local_port_idx,
-                "target_port_name": local_port["name"] if local_port else f"Port {local_port_idx}",
+                "target_port": None if is_wireless_mesh else local_port_idx,
+                "target_port_name": "AirLink / Mesh" if is_wireless_mesh else (local_port["name"] if local_port else f"Port {local_port_idx}"),
                 "speed": speed_mbps,
                 "max_speed": max_speed_mbps,
                 "medium": medium,
