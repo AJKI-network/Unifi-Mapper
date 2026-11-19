@@ -3772,12 +3772,18 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
             return `<td style="text-align:center;" title="${{reason}}"><span class="cell-badge cell-blocked">&#x26D4; BLOCKED</span></td>`;
           }}).join('');
 
+          const multiBadge = pt.multi_device_type === 'virtual_switch'
+            ? `<span style="background:rgba(139,92,246,0.2); border:1px solid #a855f7; color:#d8b4fe; font-size:9.5px; padding:1px 5px; border-radius:4px; margin-left:4px;">&#x1F500; Virtual Switch (${{pt.multi_device_count || 2}} MACs)</span>`
+            : (pt.multi_device_type === 'unmanaged_switch'
+                ? `<span style="background:rgba(245,158,11,0.2); border:1px solid #f59e0b; color:#fcd34d; font-size:9.5px; padding:1px 5px; border-radius:4px; margin-left:4px;">&#x1F50C; Unmanaged Switch (${{pt.multi_device_count || 2}} MACs)</span>`
+                : '');
+
           return `
             <tr>
               <td><strong>Port ${{pt.port_idx}}</strong></td>
-              <td>${{pt.name}}</td>
+              <td>${{pt.name}}${{multiBadge}}</td>
               <td><span style="color:var(--text-secondary)">${{pt.profile_name}}</span></td>
-              <td>${{pt.up ? '<span style="color:#10b981">Up (' + pt.speed + 'M)</span>' : '<span style="color:#64748b">Down</span>'}}</td>
+              <td>${{pt.up ? '<span style="color:#10b981">Up (' + (pt.speed_label || formatLinkSpeed(pt.speed)) + ')</span>' : '<span style="color:#64748b">Down</span>'}}</td>
               ${{cells}}
             </tr>
           `;
@@ -3836,11 +3842,13 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         }}
 
         const isSel = selectedPortIdx === pt.port_idx;
+        const spdTxt = pt.up ? (pt.speed_label || formatLinkSpeed(pt.speed)) : 'Down';
         return `
           <div class="port-jack ${{pt.up ? 'port-up' : ''}} ${{layerClass}} ${{isSel ? 'selected' : ''}}"
                onclick="selectPort(${{pt.port_idx}})"
-               title="Port ${{pt.port_idx}}: ${{pt.name}}">
+               title="Port ${{pt.port_idx}}: ${{pt.name}} (${{spdTxt}})">
             <span>P${{pt.port_idx}}</span>
+            <span style="font-size:8px; font-weight:700; color:${{pt.up ? '#93c5fd' : '#64748b'}}">${{spdTxt}}</span>
             <span style="font-size:8px; font-weight:400; color:var(--text-secondary)">
               ${{pt.blocked_vlans.length > 0 ? '&#x26D4;' + pt.blocked_vlans.length : 'ALL'}}
             </span>
@@ -3908,6 +3916,12 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         const utilPct = spd > 0 ? Math.min(100, Math.round((tp / spd) * 100)) : 0;
         const med = pt.media || shortMediumLabel('');
 
+        const multiDevNote = pt.multi_device_type === 'virtual_switch'
+          ? `<div style="font-size:10.5px; color:#d8b4fe; margin-top:3px;">&#x1F500; <strong>Virtual Switch (vSwitch)</strong> detected (${{pt.multi_device_count || 2}} MACs on this port)</div>`
+          : (pt.multi_device_type === 'unmanaged_switch'
+              ? `<div style="font-size:10.5px; color:#fcd34d; margin-top:3px;">&#x1F50C; <strong>Unmanaged Switch</strong> detected (${{pt.multi_device_count || 2}} MACs on this port)</div>`
+              : '');
+
         return `
           <div class="port-detail-card">
             <div class="port-detail-header">
@@ -3916,6 +3930,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
                 ${{pt.enabled ? (pt.up ? formatLinkSpeed(spd) + ' • ' + shortMediumLabel(med) : 'Link Down') : 'Disabled'}}
               </span>
             </div>
+            ${{multiDevNote}}
             <div style="font-size:11px; color:var(--text-secondary);">
               Medium: <strong style="color:#93c5fd">${{med}}</strong> &bull;
               Throughput: <strong style="color:${{utilPct >= 80 ? '#f87171' : (utilPct >= 65 ? '#fbbf24' : '#34d399')}}">${{tp}} Mbps (${{utilPct}}%)</strong>

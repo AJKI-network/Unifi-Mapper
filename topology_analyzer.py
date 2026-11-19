@@ -368,8 +368,18 @@ class TopologyAnalyzer:
                 device_allowed_vlans.update(vlan_info["allowed_vlans"])
                 device_blocked_vlans.update(vlan_info["blocked_vlans"])
 
-                speed_mbps = int(p.get("speed") or 0)
-                max_speed_mbps = int(p.get("max_speed") or (10000 if p.get("is_sfp") or "SFP" in (p.get("name") or "").upper() else max(speed_mbps, 1000)))
+                speed_mbps = int(float(p.get("speed") or 0))
+                max_speed_mbps = int(float(p.get("max_speed") or (10000 if p.get("is_sfp") or "SFP" in (p.get("name") or "").upper() else max(speed_mbps, 1000))))
+                is_up = bool(p.get("up", False))
+                if not is_up:
+                    speed_label = "Down"
+                elif speed_mbps >= 1000:
+                    g = speed_mbps / 1000.0
+                    speed_label = f"{int(g)}G" if g == int(g) else f"{g:.1f}G"
+                elif speed_mbps > 0:
+                    speed_label = f"{speed_mbps}M"
+                else:
+                    speed_label = "Up"
                 raw_media = p.get("media") or ""
                 if not raw_media or raw_media in ("GE", "FE", "SFP+", "2.5GE", "10GE"):
                     if p.get("is_sfp") or "SFP" in (p.get("name") or "").upper() or speed_mbps >= 10000:
@@ -392,9 +402,11 @@ class TopologyAnalyzer:
                     "port_idx": int(pidx),
                     "name": p.get("name") or f"Port {pidx}",
                     "enabled": bool(p.get("enable", True)),
-                    "up": bool(p.get("up", False)),
+                    "up": is_up,
                     "speed": speed_mbps,
                     "max_speed": max_speed_mbps,
+                    "speed_label": speed_label,
+                    "full_duplex": bool(p.get("full_duplex", True)),
                     "media": raw_media,
                     "throughput_mbps": tp_mbps,
                     "poe_enable": bool(p.get("poe_enable", False)),
@@ -1192,6 +1204,19 @@ class TopologyAnalyzer:
                 continue
             port_clients.setdefault((up_mac, int(up_port)), []).append(cl)
 
+        VIRTUAL_KEYWORDS = (
+            "vmware", "proxmox", "qemu", "kvm", "virtualbox", "hyper-v", "xen",
+            "citrix", "esxi", "bhyve", "docker", "libvirt", "virtio", "nutanix",
+            "vswitch", "vmbr", "hypervisor",
+        )
+        VIRTUAL_OUI_PREFIXES = (
+            "00:0c:29", "00:50:56", "00:05:69",  # VMware
+            "52:54:00",                          # QEMU / KVM / Proxmox
+            "00:15:5d",                          # Microsoft Hyper-V
+            "08:00:27",                          # VirtualBox
+            "00:16:3e",                          # Xen
+        )
+
         for (up_mac, up_port), cl_list in port_clients.items():
             if len(cl_list) < 2 or (up_mac, up_port) in lldp_ports:
                 continue
@@ -1203,14 +1228,29 @@ class TopologyAnalyzer:
             # Skip if this port is already a known UniFi-to-UniFi uplink
             if port_obj.get("is_uplink"):
                 continue
+
+            port_name_lower = (port_obj.get("name") or "").lower()
+            is_virtual = any(k in port_name_lower for k in VIRTUAL_KEYWORDS) or any(
+                bool(c.get("vm_host_mac"))
+                or any(k in (c.get("oui") or "").lower() or k in (c.get("name") or "").lower() for k in VIRTUAL_KEYWORDS)
+                or (c.get("mac") or "").lower().startswith(VIRTUAL_OUI_PREFIXES)
+                for c in cl_list
+            )
+            switch_type = "virtual_switch" if is_virtual else "unmanaged_switch"
+            if port_obj:
+                port_obj["multi_device_type"] = switch_type
+                port_obj["multi_device_count"] = len(cl_list)
+
             dev_name = dev_norm.get("name") or up_mac
+            label_prefix = "Virtual Switch (vSwitch)" if is_virtual else "Unmanaged Switch"
             detected.append({
                 "id": f"tp_multimac_{len(detected) + 1}",
-                "name": f"Inferred Switch on {dev_name} Port {up_port}",
-                "vendor": "Unmanaged / 3rd-Party Switch",
+                "name": f"{label_prefix} on {dev_name} Port {up_port}",
+                "vendor": "Virtual Switch / Hypervisor (vSwitch)" if is_virtual else "Unmanaged Switch",
+                "switch_type": switch_type,
                 "mac": "",
                 "ip": "",
-                "detection_method": "multi_mac_port",
+                "detection_method": f"multi_mac_{switch_type}",
                 "uplink_device_mac": up_mac,
                 "uplink_device_name": dev_name,
                 "uplink_port": up_port,
@@ -1218,7 +1258,9 @@ class TopologyAnalyzer:
                 "native_vlan": port_obj.get("native_vlan"),
                 "tagged_vlans": port_obj.get("tagged_vlans", []),
                 "downstream_count": len(cl_list),
-                "notes": f"{len(cl_list)} wired MACs share this UniFi port (inferred downstream switch).",
+                "notes": (
+                    f"{len(cl_list)} wired MACs share this UniFi port (classified as {label_prefix})."
+                ),
             })
 
         return detected
