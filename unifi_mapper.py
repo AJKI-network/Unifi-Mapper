@@ -9,14 +9,21 @@ wireless SSIDs, and active clients, and generates an interactive multi-layer HTM
 from __future__ import annotations
 
 import argparse
+import csv
+import hmac
 import json
 import logging
 import os
 import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
+try:
+    from http.server import ThreadingHTTPServer
+except ImportError:  # pragma: no cover
+    ThreadingHTTPServer = HTTPServer  # type: ignore[misc, assignment]
 from pathlib import Path
 from typing import Any, Dict
+from urllib.parse import urlparse
 
 try:
     from dotenv import load_dotenv
@@ -96,6 +103,11 @@ def parse_args() -> argparse.Namespace:
         "--bind",
         default=os.getenv("UNIFI_BIND_HOST", "127.0.0.1"),
         help="Bind address for --serve (default: 127.0.0.1; use 0.0.0.0 in Docker).",
+    )
+    parser.add_argument(
+        "--server-token",
+        default=os.getenv("UNIFI_SERVER_TOKEN", ""),
+        help="Optional bearer/header token required by /api/* endpoints when using --serve.",
     )
     parser.add_argument(
         "--from-json",
@@ -202,6 +214,16 @@ def parse_args() -> argparse.Namespace:
         help="Apply a preconfiguration JSON template (VLANs & port profiles) to --target-host or --host.",
     )
     parser.add_argument(
+        "--list-macs",
+        action="store_true",
+        help="Log and print all unique MAC addresses discovered across the network.",
+    )
+    parser.add_argument(
+        "--export-macs",
+        metavar="FILE",
+        help="Save all discovered network MAC addresses to a .csv or .json log file.",
+    )
+    parser.add_argument(
         "--output",
         "-o",
         default="unifi_network_map.html",
@@ -233,6 +255,7 @@ def print_terminal_summary(topology: dict) -> None:
         f" VLAN Layers: {meta['total_vlans']} | "
         f"Infra Devices: {meta['total_devices']} | "
         f"Active Clients: {meta['total_clients']} | "
+        f"Unique MACs: {meta.get('total_macs', 0)} | "
         f"Links: {meta['total_links']} | "
         f"ISPs: {len(isps)}/{max_isps} Max"
     )
@@ -287,14 +310,38 @@ def _empty_raw_data() -> Dict[str, Any]:
     }
 
 
+MAX_HTTP_BODY_BYTES = 10 * 1024 * 1024  # 10 MB cap to prevent Content-Length DoS
+
+
+def _validate_controller_url(url: str) -> str:
+    """Validates that a controller URL uses http/https and has a hostname."""
+    cleaned = url.strip()
+    if not cleaned:
+        return ""
+    if "://" in cleaned and not cleaned.startswith(("http://", "https://")):
+        raise ValueError("Invalid controller URL: only http:// and https:// schemes are allowed.")
+    if not cleaned.startswith(("http://", "https://")):
+        cleaned = f"https://{cleaned}"
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Invalid controller URL: must use http:// or https:// with a valid host.")
+    return cleaned.rstrip("/")
+
+
 def run_live_server(
     html_path: Path,
     port: int,
     auto_open: bool,
     initial_raw_data: Dict[str, Any] | None = None,
     bind_host: str = "127.0.0.1",
+    default_verify_ssl: bool = False,
+    server_token: str = "",
 ) -> None:
     logger = logging.getLogger("unifi_mapper")
+    if bind_host == "0.0.0.0" and not server_token:
+        logger.warning(
+            "Binding to 0.0.0.0 without --server-token / UNIFI_SERVER_TOKEN exposes /api/* to the network."
+        )
     server_state: Dict[str, Any] = {
         "raw_data": initial_raw_data if initial_raw_data is not None else _empty_raw_data()
     }
@@ -305,8 +352,43 @@ def run_live_server(
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(resp_bytes)))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(resp_bytes)
+
+        def _is_authorized(self) -> bool:
+            # 1. Optional shared token check
+            if server_token:
+                hdr_tok = self.headers.get("X-Server-Token", "")
+                auth_hdr = self.headers.get("Authorization", "")
+                if auth_hdr.startswith("Bearer "):
+                    hdr_tok = auth_hdr[7:].strip()
+                if not hmac.compare_digest(hdr_tok, server_token):
+                    self._send_json(401, {"error": "Unauthorized: invalid or missing server token."})
+                    return False
+            # 2. Same-origin CSRF check when Origin header is present
+            origin = self.headers.get("Origin")
+            host_hdr = self.headers.get("Host", "")
+            if origin and host_hdr:
+                orig_host = urlparse(origin).netloc.lower()
+                if orig_host and orig_host != host_hdr.lower():
+                    self._send_json(403, {"error": "Forbidden: cross-origin request blocked."})
+                    return False
+            return True
+
+        def _read_json_body(self) -> Dict[str, Any]:
+            raw_len = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_len)
+            except ValueError as exc:
+                raise ValueError("Invalid Content-Length header.") from exc
+            if length < 0 or length > MAX_HTTP_BODY_BYTES:
+                raise ValueError(f"Request body too large or invalid (max {MAX_HTTP_BODY_BYTES} bytes).")
+            body = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else ""
+            data = json.loads(body) if body else {}
+            if not isinstance(data, dict):
+                raise ValueError("JSON body must be an object.")
+            return data
 
         def do_GET(self) -> None:
             if self.path in ("/", "/index.html", f"/{html_path.name}"):
@@ -314,22 +396,29 @@ def run_live_server(
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(content)))
+                self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
                 self.wfile.write(content)
             elif self.path == "/api/template":
+                if not self._is_authorized():
+                    return
                 self._send_json(200, export_config_template(server_state["raw_data"]))
             elif self.path == "/api/starter-template":
+                if not self._is_authorized():
+                    return
                 self._send_json(200, generate_starter_template())
             else:
                 self.send_error(404, "Not Found")
 
         def do_POST(self) -> None:
+            if not self._is_authorized():
+                return
             if self.path == "/api/connect":
-                length = int(self.headers.get("Content-Length", "0"))
-                body = self.rfile.read(length).decode("utf-8", errors="replace")
                 try:
-                    data: Dict[str, Any] = json.loads(body) if body else {}
-                    host = data.get("host", "").strip()
+                    data = self._read_json_body()
+                    host = _validate_controller_url(data.get("host", ""))
+                    if not host:
+                        raise ValueError("Controller host URL is required.")
                     site = data.get("site", "default").strip() or "default"
                     auth_type = data.get("auth_type", "login")
                     api_key = data.get("api_key", "").strip() if auth_type == "apikey" else None
@@ -342,7 +431,7 @@ def run_live_server(
                         api_key=api_key,
                         username=username,
                         password=password,
-                        verify_ssl=False,
+                        verify_ssl=bool(data.get("verify_ssl", default_verify_ssl)),
                     )
                     client.authenticate()
                     raw_data = client.fetch_all()
@@ -356,11 +445,9 @@ def run_live_server(
                 except Exception as exc:
                     self._send_json(400, {"error": str(exc)})
             elif self.path == "/api/sync":
-                length = int(self.headers.get("Content-Length", "0"))
-                body = self.rfile.read(length).decode("utf-8", errors="replace")
                 try:
-                    data = json.loads(body) if body else {}
-                    target_host = data.get("target_host", "").strip()
+                    data = self._read_json_body()
+                    target_host = _validate_controller_url(data.get("target_host", ""))
                     target_site = data.get("target_site", "default").strip() or "default"
                     auth_type = data.get("auth_type", "login")
                     api_key = data.get("api_key", "").strip() if auth_type == "apikey" else None
@@ -410,11 +497,9 @@ def run_live_server(
                 except Exception as exc:
                     self._send_json(400, {"error": str(exc)})
             elif self.path == "/api/check-compatibility":
-                length = int(self.headers.get("Content-Length", "0"))
-                body = self.rfile.read(length).decode("utf-8", errors="replace")
                 try:
-                    data = json.loads(body) if body else {}
-                    target_host = data.get("target_host", "").strip()
+                    data = self._read_json_body()
+                    target_host = _validate_controller_url(data.get("target_host", ""))
                     target_site = data.get("target_site", "default").strip() or "default"
                     auth_type = data.get("auth_type", "login")
                     api_key = data.get("api_key", "").strip() if auth_type == "apikey" else None
@@ -453,7 +538,7 @@ def run_live_server(
             logger.debug(fmt, *args)
 
     url = f"http://{bind_host}:{port}"
-    server = HTTPServer((bind_host, port), MapRequestHandler)
+    server = ThreadingHTTPServer((bind_host, port), MapRequestHandler)
     logger.info("Live UniFi VLAN Map UI running at %s (Press Ctrl+C to stop)", url)
     if auto_open:
         webbrowser.open(url)
@@ -608,6 +693,35 @@ def main() -> int:
         Path(args.export_topology).write_text(json.dumps(topology, indent=2), encoding="utf-8")
         logger.info("Saved analyzed topology data to %s", args.export_topology)
 
+    if args.list_macs:
+        macs = topology.get("mac_inventory", [])
+        print("\n" + "=" * 98)
+        print(f" Network MAC Address Inventory ({len(macs)} Unique MACs) — Site: {topology['metadata']['site']}")
+        print("=" * 98)
+        print(f" {'MAC Address':<19} {'Category':<17} {'Name':<24} {'IP Address':<16} {'Status':<9} {'Uplink / SSID'}")
+        print("-" * 98)
+        for m in macs:
+            print(
+                f" {m['mac']:<19} {m['category']:<17} {str(m['name'])[:23]:<24} "
+                f"{str(m.get('ip') or '-')[:15]:<16} {m['status']:<9} {str(m.get('uplink') or '-')[:22]}"
+            )
+        print("=" * 98 + "\n")
+
+    if args.export_macs:
+        macs = topology.get("mac_inventory", [])
+        mac_out = Path(args.export_macs)
+        if mac_out.suffix.lower() == ".csv":
+            with mac_out.open("w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(
+                    f,
+                    fieldnames=["mac", "category", "name", "ip", "vendor", "vlan_id", "vlan_name", "uplink", "status", "last_seen"],
+                )
+                writer.writeheader()
+                writer.writerows(macs)
+        else:
+            mac_out.write_text(json.dumps(macs, indent=2), encoding="utf-8")
+        logger.info("Logged %d unique MAC addresses to %s", len(macs), mac_out)
+
     output_path = Path(args.output).resolve()
     render_html_map(topology, str(output_path))
     print_terminal_summary(topology)
@@ -687,6 +801,8 @@ def main() -> int:
             args.open,
             initial_raw_data=raw_data,
             bind_host=args.bind,
+            default_verify_ssl=args.verify_ssl,
+            server_token=args.server_token,
         )
     elif args.open:
         webbrowser.open(f"file://{output_path}")

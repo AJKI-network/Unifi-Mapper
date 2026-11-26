@@ -6,6 +6,7 @@ inter-device physical uplinks, and active wired/wireless clients.
 
 from __future__ import annotations
 
+import ipaddress
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -51,6 +52,8 @@ class TopologyAnalyzer:
         vlan_layers = self._build_vlan_layers(devices_normalized, clients_normalized, links)
         wan_config = self._process_wan_config(devices_normalized, all_vlan_ids)
         third_party_gear = self._detect_third_party_gear(devices_normalized, clients_normalized)
+        mac_inventory = self._build_mac_inventory(devices_normalized, clients_normalized, third_party_gear)
+        network_audit = self._build_network_audit(devices_normalized, clients_normalized, links)
 
         return {
             "metadata": {
@@ -62,6 +65,8 @@ class TopologyAnalyzer:
                 "total_clients": len(clients_normalized),
                 "total_links": len(links),
                 "total_third_party": len(third_party_gear),
+                "total_macs": len(mac_inventory),
+                "audit_issues": len(network_audit),
                 "max_supported_isps": wan_config["max_supported_isps"],
                 "configured_isps": len(wan_config["isps"]),
             },
@@ -75,6 +80,8 @@ class TopologyAnalyzer:
             "traffic_rules": self.raw.get("traffic_rules", []),
             "wan_config": wan_config,
             "third_party_gear": third_party_gear,
+            "mac_inventory": mac_inventory,
+            "network_audit": network_audit,
         }
 
     def _index_networks(self) -> None:
@@ -1278,3 +1285,230 @@ class TopologyAnalyzer:
             })
 
         return detected
+
+    def _build_mac_inventory(
+        self,
+        devices: List[Dict[str, Any]],
+        clients: List[Dict[str, Any]],
+        third_party_gear: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """
+        Aggregates every unique MAC address observed across the network:
+        - Adopted UniFi infrastructure devices (gateways, switches, APs)
+        - Active wired & wireless clients (stat/sta)
+        - Known/historical clients (stat/alluser)
+        - Detected 3rd-party networking gear (LLDP / OUI)
+        """
+        entries_by_mac: Dict[str, Dict[str, Any]] = {}
+
+        def _fmt_ts(ts: Any) -> str:
+            if not ts:
+                return ""
+            try:
+                return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat()
+            except Exception:
+                return str(ts)
+
+        for d in devices:
+            mac = (d.get("mac") or "").lower().strip()
+            if not mac:
+                continue
+            entries_by_mac[mac] = {
+                "mac": mac,
+                "category": "unifi_device",
+                "name": d.get("name") or mac,
+                "ip": d.get("ip") or "",
+                "vendor": f"Ubiquiti ({d.get('model', 'UniFi')})",
+                "vlan_id": 1,
+                "vlan_name": (self.networks_by_vlan.get(1) or {}).get("name", "Default"),
+                "uplink": d.get("uplink_device_name") or (d.get("role") or "").upper(),
+                "status": "online" if d.get("state") == 1 else "offline",
+                "last_seen": "",
+            }
+
+        for cl in clients:
+            mac = (cl.get("mac") or "").lower().strip()
+            if not mac or mac in entries_by_mac:
+                continue
+            entries_by_mac[mac] = {
+                "mac": mac,
+                "category": "client_active",
+                "name": cl.get("name") or cl.get("hostname") or mac,
+                "ip": cl.get("ip") or "",
+                "vendor": cl.get("oui") or "",
+                "vlan_id": cl.get("vlan_id"),
+                "vlan_name": cl.get("vlan_name") or "",
+                "uplink": (
+                    f"{cl.get('uplink_device_name', '')} Port {cl.get('parent_port')}"
+                    if cl.get("is_wired") and cl.get("parent_port") is not None
+                    else (cl.get("essid") or cl.get("uplink_device_name") or "")
+                ).strip(),
+                "status": "online",
+                "last_seen": _fmt_ts(cl.get("last_seen")),
+            }
+
+        for g in third_party_gear:
+            mac = (g.get("mac") or "").lower().strip()
+            if not mac:
+                continue
+            if mac in entries_by_mac:
+                entries_by_mac[mac]["category"] = "third_party_gear"
+                if g.get("vendor"):
+                    entries_by_mac[mac]["vendor"] = g["vendor"]
+                continue
+            entries_by_mac[mac] = {
+                "mac": mac,
+                "category": "third_party_gear",
+                "name": g.get("name") or mac,
+                "ip": g.get("ip") or "",
+                "vendor": g.get("vendor") or "3rd-Party",
+                "vlan_id": g.get("native_vlan"),
+                "vlan_name": "",
+                "uplink": f"{g.get('uplink_device_name', '')} Port {g.get('uplink_port', '?')}".strip(),
+                "status": "detected",
+                "last_seen": "",
+            }
+
+        for kc in self.raw.get("known_clients", []):
+            mac = (kc.get("mac") or "").lower().strip()
+            if not mac or mac in entries_by_mac:
+                continue
+            entries_by_mac[mac] = {
+                "mac": mac,
+                "category": "client_known",
+                "name": kc.get("name") or kc.get("hostname") or mac,
+                "ip": kc.get("last_ip") or kc.get("fixed_ip") or "",
+                "vendor": kc.get("oui") or "",
+                "vlan_id": None,
+                "vlan_name": kc.get("network") or "",
+                "uplink": kc.get("essid") or "",
+                "status": "offline",
+                "last_seen": _fmt_ts(kc.get("last_seen")),
+            }
+
+        return sorted(entries_by_mac.values(), key=lambda x: (x["category"], x["mac"]))
+
+    def _build_network_audit(
+        self,
+        devices: List[Dict[str, Any]],
+        clients: List[Dict[str, Any]],
+        links: List[Dict[str, Any]],
+    ) -> List[Dict[str, str]]:
+        """
+        Runs automated network administration & preparation checks:
+        - Overlapping VLAN CIDR subnets
+        - Duplicate IP addresses across devices & clients
+        - Static IPs colliding with a VLAN's DHCP pool range
+        - Isolated VLANs missing inter-VLAN firewall/traffic rules
+        - Link bottlenecks / sub-optimal negotiated speeds
+        """
+        findings: List[Dict[str, str]] = []
+
+        # 1. Subnet / CIDR Overlap Check
+        parsed_nets: List[Tuple[int, str, ipaddress.IPv4Network]] = []
+        for vid, v in self.networks_by_vlan.items():
+            sub = (v.get("subnet") or "").strip()
+            if not sub or sub == "N/A":
+                continue
+            try:
+                net = ipaddress.ip_network(sub, strict=False)
+                if isinstance(net, ipaddress.IPv4Network):
+                    parsed_nets.append((vid, v.get("name", f"VLAN {vid}"), net))
+            except ValueError:
+                findings.append({
+                    "severity": "warning",
+                    "category": "IPAM / Subnet",
+                    "title": f"Invalid CIDR on VLAN {vid} ({v.get('name', '')})",
+                    "detail": f"Subnet '{sub}' could not be parsed as a valid IPv4 CIDR.",
+                })
+
+        for i in range(len(parsed_nets)):
+            v1, n1, net1 = parsed_nets[i]
+            for j in range(i + 1, len(parsed_nets)):
+                v2, n2, net2 = parsed_nets[j]
+                if net1.overlaps(net2):
+                    findings.append({
+                        "severity": "error",
+                        "category": "Subnet Overlap",
+                        "title": f"VLAN {v1} ({n1}) overlaps VLAN {v2} ({n2})",
+                        "detail": f"{net1} overlaps with {net2}.",
+                    })
+
+        # 2. Duplicate IP Address Check
+        ip_owners: Dict[str, List[str]] = {}
+        for d in devices:
+            ip = (d.get("ip") or "").strip()
+            if ip and ip not in ("N/A", "0.0.0.0"):
+                ip_owners.setdefault(ip, []).append(f"Device: {d.get('name', d.get('mac', '?'))}")
+        for c in clients:
+            ip = (c.get("ip") or "").strip()
+            if ip and ip not in ("N/A", "0.0.0.0"):
+                ip_owners.setdefault(ip, []).append(f"Client: {c.get('name', c.get('mac', '?'))}")
+        for ip, owners in ip_owners.items():
+            if len(owners) > 1:
+                findings.append({
+                    "severity": "error",
+                    "category": "IP Conflict",
+                    "title": f"Duplicate IP {ip}",
+                    "detail": f"Shared by {len(owners)} hosts: {', '.join(owners[:5])}.",
+                })
+
+        # 3. DHCP Pool vs Static/Infra IP Collision Check
+        raw_clients_by_mac = {
+            (rc.get("mac") or "").lower(): rc
+            for rc in self.raw.get("clients", [])
+            if rc.get("mac")
+        }
+        for vid, v in self.networks_by_vlan.items():
+            if not v.get("dhcp_enabled"):
+                continue
+            dhcp_range = (v.get("dhcp_range") or "").strip()
+            if " - " in dhcp_range:
+                start_s, stop_s = [p.strip() for p in dhcp_range.split(" - ", 1)]
+            else:
+                start_s = (v.get("dhcp_start") or "").strip()
+                stop_s = (v.get("dhcp_stop") or "").strip()
+            try:
+                start_ip = ipaddress.IPv4Address(start_s)
+                stop_ip = ipaddress.IPv4Address(stop_s)
+            except ValueError:
+                continue
+            for c in clients:
+                if c.get("vlan_id") != vid:
+                    continue
+                rc = raw_clients_by_mac.get((c.get("mac") or "").lower(), {})
+                if c.get("use_fixedip") or c.get("fixed_ip") or rc.get("use_fixedip") or rc.get("fixed_ip"):
+                    try:
+                        cip = ipaddress.IPv4Address((c.get("ip") or "").strip())
+                        if start_ip <= cip <= stop_ip:
+                            findings.append({
+                                "severity": "warning",
+                                "category": "DHCP Collision",
+                                "title": f"Fixed IP {cip} inside VLAN {vid} DHCP pool",
+                                "detail": f"Host '{c.get('name', '?')}' uses fixed IP inside {start_ip}-{stop_ip}.",
+                            })
+                    except ValueError:
+                        pass
+
+        # 4. Isolated VLANs without Firewall / Traffic Rules
+        has_rules = bool(self.raw.get("firewall_rules") or self.raw.get("traffic_rules"))
+        for vid, v in self.networks_by_vlan.items():
+            if v.get("isolated") and not has_rules:
+                findings.append({
+                    "severity": "warning",
+                    "category": "Security / ACL",
+                    "title": f"Isolated VLAN {vid} ({v.get('name', '')}) has no ACL rules",
+                    "detail": "No firewall_rules or traffic_rules found to enforce inter-VLAN isolation.",
+                })
+
+        # 5. Link Bottlenecks
+        for lnk in links:
+            if lnk.get("is_bottleneck"):
+                findings.append({
+                    "severity": "warning" if lnk.get("bottleneck_severity") != "critical" else "error",
+                    "category": "Link Performance",
+                    "title": f"{lnk.get('source_name', '?')} -> {lnk.get('target_name', '?')}",
+                    "detail": "; ".join(lnk.get("bottleneck_reasons") or ["Link bottleneck detected"]),
+                })
+
+        return findings

@@ -227,6 +227,15 @@ class UniFiClient:
             logger.warning("Could not fetch active clients (stat/sta): %s", exc)
             return []
 
+    def get_known_clients(self) -> List[Dict[str, Any]]:
+        """Fetches all known/historical client MACs seen on the site (stat/alluser)."""
+        try:
+            res = self._request("GET", f"/api/s/{self.site}/stat/alluser")
+            return res if isinstance(res, list) else []
+        except Exception as exc:
+            logger.debug("Could not fetch known clients (stat/alluser): %s", exc)
+            return []
+
     def get_wlans(self) -> List[Dict[str, Any]]:
         """Fetches WiFi SSID configurations and their VLAN/network mappings (rest/wlanconf)."""
         try:
@@ -261,6 +270,7 @@ class UniFiClient:
             "port_profiles": self.get_port_profiles(),
             "devices": self.get_devices(),
             "clients": self.get_active_clients(),
+            "known_clients": self.get_known_clients(),
             "wlans": self.get_wlans(),
             "firewall_rules": self.get_firewall_rules(),
             "traffic_rules": self.get_traffic_rules(),

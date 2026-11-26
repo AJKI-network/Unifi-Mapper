@@ -11,20 +11,29 @@ Creates a self-contained HTML application with:
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 from typing import Any, Dict
 
 
 def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
     """Writes the standalone interactive HTML map with embedded topology JSON."""
-    json_payload = json.dumps(topology, indent=2)
+    # Prevent </script> breakout XSS when embedding JSON inside a <script> tag
+    json_payload = (
+        json.dumps(topology, indent=2)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+    safe_site = html_lib.escape(str(topology.get("metadata", {}).get("site", "default")))
+    safe_host = html_lib.escape(str(topology.get("metadata", {}).get("host", "Unknown")))
 
     html_content = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UniFi Network &amp; VLAN Layer Map — {topology['metadata']['site']}</title>
+  <title>UniFi Network &amp; VLAN Layer Map — {safe_site}</title>
   <style>
     :root {{
       --bg-primary: #0b0f19;
@@ -1505,7 +1514,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       <div class="brand-logo">U</div>
       <div class="brand-title">
         <h1>UniFi Network &amp; VLAN Layer Visualizer</h1>
-        <p id="header-subtitle">Site: {topology['metadata']['site']} &bull; Host: {topology['metadata']['host']}</p>
+        <p id="header-subtitle">Site: {safe_site} &bull; Host: {safe_host}</p>
       </div>
     </div>
 
@@ -1966,6 +1975,15 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
   </div>
 
   <script>
+    function escapeHtml(val) {{
+      return String(val == null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }}
+
     let TOPOLOGY = {json_payload};
 
     // State
@@ -8048,6 +8066,25 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         g.notes || '',
       ]);
 
+      const macRows = (TOPOLOGY.mac_inventory || []).map(m => [
+        m.mac || '',
+        m.category || '',
+        m.name || '',
+        m.ip || '',
+        m.vendor || '',
+        m.vlan_id != null ? `VLAN ${{m.vlan_id}} (${{m.vlan_name || ''}})` : (m.vlan_name || ''),
+        m.uplink || '',
+        m.status || '',
+        m.last_seen || '',
+      ]);
+
+      const auditRows = (TOPOLOGY.network_audit || []).map(a => [
+        (a.severity || 'info').toUpperCase(),
+        a.category || '',
+        a.title || '',
+        a.detail || '',
+      ]);
+
       return [
         {{
           key: 'Summary',
@@ -8096,6 +8133,18 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           title: 'Detected Non-Ubiquiti Networking Gear',
           headers: ['Name', 'Vendor / Type', 'Detection Method', 'IP Address', 'MAC Address', 'UniFi Uplink Device', 'UniFi Port', 'Native VLAN', 'Downstream MACs', 'Notes'],
           rows: thirdPartyRows,
+        }},
+        {{
+          key: 'MAC_Address_Log',
+          title: 'Network MAC Address Inventory',
+          headers: ['MAC Address', 'Category', 'Name / Hostname', 'IP Address', 'Vendor / Model', 'VLAN', 'Uplink / SSID', 'Status', 'Last Seen'],
+          rows: macRows,
+        }},
+        {{
+          key: 'Network_Audit',
+          title: 'Pre-Flight Network Audit & Conflict Checks',
+          headers: ['Severity', 'Category', 'Finding', 'Details'],
+          rows: auditRows,
         }},
       ];
     }}

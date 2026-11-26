@@ -15,7 +15,10 @@ An interactive Python tool and local web application for mapping, documenting, p
 - **Stack Cloning & Preconfiguration:** Clone networks, switch port profiles, WiFi SSIDs, firewall/traffic rules, and device `port_overrides` from one UniFi controller to another (with automatic `_id` remapping, `--device-map` support, and `--dry-run` previews)—available via both CLI and the **`Provision / Clone`** modal in the web UI.
 - **Hardware & Controller Compatibility Checker:** Pre-flight checks when migrating between different UniFi controllers or hardware models (validates gateway/Cloud Key parity, per-device port counts, PoE support, SFP+ ports, v2 traffic rules, WLAN passphrases, and Multi-WAN capacity) via `--check-compatibility` or **`Check Compatibility`** in the **`Provision / Clone`** modal.
 - **Approximate Network Capacity Calculator:** Interactive UniFi Console sizing calculator (`Capacity Calculator` tab) that estimates managed device load, client capacity & AP density, IDS/IPS throughput vs. WAN speed, UniFi Protect camera/NVR storage (TB), and PoE power budget (W), with one-click loading from the active map.
-- **Passive Non-Ubiquiti Gear Detection:** Automatically detects third-party switches, routers, and APs via UniFi `lldp_table` neighbors, networking vendor OUIs (`Cisco`, `MikroTik`, `Netgear`, `Aruba`, `pfSense`, etc.), and multi-MAC switch ports—displayed in the terminal summary, Port & VLAN Inspector, and `3rd_Party_Gear` spreadsheet export.
+- **Passive Non-Ubiquiti Gear Detection:** Automatically detects third-party switches, routers, and APs via UniFi `lldp_table` neighbors, networking vendor OUIs (`Cisco`, `MikroTik`, `Netgear`, `Aruba`, `pfSense`, etc.), and multi-MAC switch ports (classifying **Virtual Switches / vSwitches** vs. **Unmanaged Switches**)—displayed in the terminal summary, Port & VLAN Inspector, Port Matrix, and `3rd_Party_Gear` spreadsheet export.
+- **Network MAC Address Inventory & Logging:** Aggregates every unique MAC address across adopted UniFi devices, active clients (`stat/sta`), historical/known clients (`stat/alluser`), and 3rd-party gear—accessible via `--list-macs`, `--export-macs` (`.csv`/`.json`), and the `MAC_Address_Log` spreadsheet export.
+- **Pre-Flight Network Audit & Conflict Checks:** Automatically detects overlapping VLAN CIDR subnets, duplicate IP conflicts, fixed IPs inside DHCP pool ranges, isolated VLANs missing firewall/traffic rules, and link bottlenecks (`Network_Audit` spreadsheet export).
+- **Per-Port Link Speeds & AP AirLink Mesh:** Reads negotiated link speed (`10G`, `2.5G`, `1G`, `100M`, `Down`) and duplex for every UniFi port, and treats direct AP-to-AP uplinks as WiFi AirLink wireless mesh.
 - **Collapsible Sidebars:** Both the **VLAN Layers** (left) and **Port & VLAN Inspector** (right) panels can be collapsed to side tabs to maximize canvas space.
 
 ---
@@ -198,13 +201,26 @@ Example `device_map.json`:
 }
 ```
 
-### 6. Export Raw or Analyzed JSON
+### 6. Log All Network MAC Addresses & Export JSON/CSV
 ```bash
+# Print all unique MAC addresses (active, historical, infra, 3rd-party) and export to CSV
+python3 unifi_mapper.py \
+  --host https://192.168.1.1 --username admin --password 'YOUR_PASSWORD' \
+  --list-macs --export-macs mac_inventory.csv
+
+# Export raw & analyzed topology JSON
 python3 unifi_mapper.py \
   --host https://192.168.1.1 --username admin --password 'YOUR_PASSWORD' \
   --export-raw raw_dump.json \
   --export-topology analyzed_topology.json
 ```
+
+---
+
+## Security & Hardening Notes
+- **Server Token for Network/Docker Exposure:** When running `--serve` on `0.0.0.0` (e.g. Docker), set `--server-token` (or `UNIFI_SERVER_TOKEN`) so `/api/*` endpoints require `X-Server-Token` or `Authorization: Bearer <token>`.
+- **Browser CSRF & XSS Protections:** `--serve` enforces same-origin `Origin`/`Host` validation, bounds `Content-Length` to 10 MB, validates `http://`/`https://` controller URLs, and escapes embedded JSON/HTML strings.
+- **TLS Verification:** Pass `--verify-ssl` when connecting to controllers with trusted certificates.
 
 ---
 
