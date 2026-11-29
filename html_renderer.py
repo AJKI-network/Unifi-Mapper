@@ -1984,6 +1984,25 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         .replace(/'/g, '&#39;');
     }}
 
+    async function apiFetch(url, options = {{}}) {{
+      const headers = Object.assign({{}}, options.headers || {{}});
+      let token = '';
+      try {{ token = sessionStorage.getItem('unifi_server_token') || ''; }} catch (e) {{}}
+      if (token) headers['X-Server-Token'] = token;
+
+      let res = await fetch(url, Object.assign({{}}, options, {{ headers }}));
+      if (res.status === 401) {{
+        const entered = prompt('Server authentication required. Enter UNIFI_SERVER_TOKEN:');
+        if (entered && entered.trim()) {{
+          token = entered.trim();
+          try {{ sessionStorage.setItem('unifi_server_token', token); }} catch (e) {{}}
+          headers['X-Server-Token'] = token;
+          res = await fetch(url, Object.assign({{}}, options, {{ headers }}));
+        }}
+      }}
+      return res;
+    }}
+
     let TOPOLOGY = {json_payload};
 
     // State
@@ -4271,7 +4290,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
     async function loadCurrentTemplate() {{
       const statusEl = document.getElementById('prov-status');
       try {{
-        const res = await fetch('/api/template');
+        const res = await apiFetch('/api/template');
         if (!res.ok) throw new Error('Run with --serve to load live/current template from backend.');
         const data = await res.json();
         document.getElementById('prov-template-json').value = JSON.stringify(data, null, 2);
@@ -4286,7 +4305,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
     async function loadStarterTemplate() {{
       const statusEl = document.getElementById('prov-status');
       try {{
-        const res = await fetch('/api/starter-template');
+        const res = await apiFetch('/api/starter-template');
         if (!res.ok) throw new Error('Run with --serve to load starter template.');
         const data = await res.json();
         document.getElementById('prov-template-json').value = JSON.stringify(data, null, 2);
@@ -4344,7 +4363,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       statusEl.textContent = 'Running hardware & controller compatibility check...';
       reportEl.style.display = 'none';
       try {{
-        const res = await fetch('/api/check-compatibility', {{
+        const res = await apiFetch('/api/check-compatibility', {{
           method: 'POST',
           headers: {{ 'Content-Type': 'application/json' }},
           body: JSON.stringify(payload),
@@ -4429,7 +4448,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       reportEl.style.display = 'none';
 
       try {{
-        const res = await fetch('/api/sync', {{
+        const res = await apiFetch('/api/sync', {{
           method: 'POST',
           headers: {{ 'Content-Type': 'application/json' }},
           body: JSON.stringify(payload),
@@ -4535,7 +4554,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
       // 1. Try local Python UI server endpoint (/api/connect) if running via `unifi_mapper.py --serve`
       try {{
-        const resp = await fetch('/api/connect', {{
+        const resp = await apiFetch('/api/connect', {{
           method: 'POST',
           headers: {{ 'Content-Type': 'application/json' }},
           body: JSON.stringify(payload)
