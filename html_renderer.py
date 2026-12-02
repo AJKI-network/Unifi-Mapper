@@ -4256,6 +4256,30 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
     }}
 
     function resetCamera() {{
+      const svg = document.getElementById('topology-svg');
+      const vp = document.getElementById('viewport-group');
+      if (svg && vp) {{
+        try {{
+          const bbox = vp.getBBox();
+          const vw = svg.clientWidth || svg.getBoundingClientRect().width;
+          const vh = svg.clientHeight || svg.getBoundingClientRect().height;
+          if (bbox.width > 0 && bbox.height > 0 && vw > 0 && vh > 0) {{
+            const pad = 48;
+            const availW = Math.max(100, vw - pad * 2);
+            const availH = Math.max(100, vh - pad * 2);
+            const k = Math.max(0.2, Math.min(1.25, Math.min(availW / bbox.width, availH / bbox.height)));
+            const cx = bbox.x + bbox.width / 2;
+            const cy = bbox.y + bbox.height / 2;
+            transform = {{
+              x: (vw / 2) - (cx * k),
+              y: (vh / 2) - (cy * k),
+              k: k,
+            }};
+            vp.setAttribute('transform', `translate(${{transform.x}}, ${{transform.y}}) scale(${{transform.k}})`);
+            return;
+          }}
+        }} catch (e) {{}}
+      }}
       transform = {{ x: 60, y: 40, k: 0.95 }};
       renderTopologySvg();
     }}
