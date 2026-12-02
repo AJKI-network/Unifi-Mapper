@@ -755,7 +755,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
     }}
 
     /* Pre-Planning Studio View */
-    #planning-view {{
+    #planning-view, #compute-view {{
       display: none;
       width: 100%;
       flex: 1;
@@ -1576,6 +1576,9 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       <button class="view-tab" onclick="switchView('planning')" id="tab-planning">
         &#x1F4D0; Pre-Planning Studio (IPAM &amp; VLANs)
       </button>
+      <button class="view-tab" onclick="switchView('compute')" id="tab-compute">
+        &#x2638; K8s, Hypervisors &amp; Endpoints
+      </button>
       <button class="view-tab" onclick="switchView('export')" id="tab-export">
         &#x1F4CA; Config Export &amp; Docs
       </button>
@@ -1747,6 +1750,11 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       <!-- View 4: Pre-Planning Studio (Pre-VLANning, Pre-Addressing & Infrastructure Layout) -->
       <div id="planning-view">
         <div id="planning-container"></div>
+      </div>
+
+      <!-- View 4.5: Full-Page K8s, Hypervisors & Endpoints Pre-Configuration -->
+      <div id="compute-view">
+        <div id="compute-container"></div>
       </div>
 
       <!-- View 5: Full Config Spreadsheet Export & Documentation -->
@@ -2465,6 +2473,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       document.getElementById('stacked-layers-view').style.display = viewName === 'stacked' ? 'block' : 'none';
       document.getElementById('matrix-view').style.display = viewName === 'matrix' ? 'block' : 'none';
       document.getElementById('planning-view').style.display = viewName === 'planning' ? 'block' : 'none';
+      document.getElementById('compute-view').style.display = viewName === 'compute' ? 'block' : 'none';
       document.getElementById('export-view').style.display = viewName === 'export' ? 'block' : 'none';
       document.getElementById('capacity-view').style.display = viewName === 'capacity' ? 'block' : 'none';
       document.getElementById('design-view').style.display = viewName === 'design' ? 'block' : 'none';
@@ -2508,6 +2517,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         renderPortMatrix();
       }} else if (currentView === 'planning') {{
         renderPlanningStudio();
+      }} else if (currentView === 'compute') {{
+        renderComputeK8sView();
       }} else if (currentView === 'export') {{
         renderExportDocsView();
       }} else if (currentView === 'capacity') {{
@@ -6073,122 +6084,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
             </div>
           </div>
 
-          <!-- Card 3: Pre-Addressing Endpoints / Servers -->
-          <div class="planner-card">
-            <div class="planner-card-header">
-              <h3>3. Pre-Address Endpoint / Server Host</h3>
-              <span style="font-size:11px; color:#fbbf24;">Static IP &amp; Switch Port Assignment</span>
-            </div>
-            <div class="planner-card-body">
-              <div class="planner-form-row">
-                <div class="planner-input-group">
-                  <label>Endpoint / Server Name</label>
-                  <input type="text" id="plan-cl-name" placeholder="NAS-Backup-Vault" value="NAS-Backup-Vault" />
-                </div>
-                <div class="planner-input-group">
-                  <label>Pre-Allocated IPv4 Address</label>
-                  <input type="text" id="plan-cl-ip" placeholder="10.10.20.25" value="10.10.20.25" />
-                </div>
-                <div class="planner-input-group">
-                  <label>Assigned VLAN</label>
-                  <select id="plan-cl-vlan">${{vlanOptionsHtml}}</select>
-                </div>
-              </div>
-              <div class="planner-form-row">
-                <div class="planner-input-group">
-                  <label>Connected Switch / AP</label>
-                  <select id="plan-cl-dev">${{deviceOptionsHtml}}</select>
-                </div>
-                <div class="planner-input-group">
-                  <label>Switch Port #</label>
-                  <input type="number" id="plan-cl-port" value="4" min="1" max="52" />
-                </div>
-                <div>
-                  <button class="btn-auth btn-login" style="width:100%; justify-content:center;" onclick="addPlannedClient()">
-                    + Add Pre-Addressed Host
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card 4: Pre-Plan VM & Kubernetes Cluster Topology -->
-          <div class="planner-card" style="border-color:#3b82f6;">
-            <div class="planner-card-header" style="background:rgba(59, 130, 246, 0.12);">
-              <h3>4. Pre-Plan VM &amp; Kubernetes Cluster Topology</h3>
-              <span style="font-size:11px; color:#38bdf8;">Hypervisor vSwitch, VM Guest &amp; K8s CNI/VIP</span>
-            </div>
-            <div class="planner-card-body">
-              <div class="planner-form-row">
-                <div class="planner-input-group">
-                  <label>Virtualization / K8s Role</label>
-                  <select id="plan-vmk8s-type">
-                    <option value="k8s_worker">Kubernetes Worker Node (VM / Bare-Metal)</option>
-                    <option value="k8s_control_plane">Kubernetes Control Plane + API VIP</option>
-                    <option value="vm">Virtual Machine Guest (Proxmox / ESXi)</option>
-                    <option value="hypervisor">Hypervisor Host (Proxmox VE / ESXi Server)</option>
-                  </select>
-                </div>
-                <div class="planner-input-group">
-                  <label>Node Hostname</label>
-                  <input type="text" id="plan-vmk8s-name" placeholder="K8s-Prod-Worker-02" value="K8s-Prod-Worker-02" />
-                </div>
-                <div class="planner-input-group">
-                  <label>Assigned VLAN &amp; Node IP</label>
-                  <div style="display:flex; gap:6px;">
-                    <select id="plan-vmk8s-vlan" style="flex:1;" onchange="document.getElementById('plan-vmk8s-ip').value = nextAvailableIpInVlan(parseInt(this.value,10))">${{vlanOptionsHtml}}</select>
-                    <input type="text" id="plan-vmk8s-ip" value="10.10.20.22" style="width:105px;" />
-                  </div>
-                </div>
-              </div>
-              <div class="planner-form-row">
-                <div class="planner-input-group">
-                  <label>Hosted on Hypervisor (vSwitch Bridge)</label>
-                  <select id="plan-vmk8s-hyp">
-                    ${{hypervisorOptionsHtml}}
-                    <option value="">Bare-Metal (Direct to Physical Switch)</option>
-                  </select>
-                </div>
-                <div class="planner-input-group">
-                  <label>vCPU / RAM (GB) &amp; OS / vSwitch</label>
-                  <div style="display:flex; gap:6px;">
-                    <input type="number" id="plan-vmk8s-cpu" value="8" min="1" max="128" style="width:55px;" title="vCPU Cores" />
-                    <input type="number" id="plan-vmk8s-ram" value="32" min="1" max="1024" style="width:65px;" title="RAM (GB)" />
-                    <input type="text" id="plan-vmk8s-os" value="Talos Linux K8s" style="flex:1;" placeholder="OS or vSwitch" />
-                  </div>
-                </div>
-                <div class="planner-input-group">
-                  <label>K8s Cluster Name &amp; CNI Plugin</label>
-                  <div style="display:flex; gap:6px;">
-                    <input type="text" id="plan-vmk8s-cluster" value="prod-k8s-01" style="flex:1;" placeholder="Cluster" />
-                    <input type="text" id="plan-vmk8s-cni" value="Cilium eBPF" style="width:95px;" placeholder="CNI" />
-                  </div>
-                </div>
-              </div>
-              <div class="planner-form-row">
-                <div class="planner-input-group">
-                  <label>K8s Pod CIDR / Service CIDR</label>
-                  <div style="display:flex; gap:6px;">
-                    <input type="text" id="plan-vmk8s-podcidr" value="10.244.2.0/24" style="flex:1;" placeholder="Pod CIDR" />
-                    <input type="text" id="plan-vmk8s-svccidr" value="10.96.0.0/12" style="flex:1;" placeholder="Service CIDR" />
-                  </div>
-                </div>
-                <div class="planner-input-group">
-                  <label>K8s API / MetalLB Ingress VIP</label>
-                  <input type="text" id="plan-vmk8s-vip" value="10.10.20.100" placeholder="10.10.20.100" />
-                </div>
-                <div style="display:flex; gap:6px;">
-                  <button class="btn-auth btn-login" style="flex:1; justify-content:center;" onclick="addPlannedVmOrK8sFromForm()">
-                    + Add VM / K8s Node
-                  </button>
-                  <button class="btn-auth btn-apikey" style="justify-content:center;" onclick="quickDeployK8sClusterBlueprint()" title="Auto-create 1 Control Plane + 2 Worker VMs on the selected VLAN">
-                    + 3-Node K8s Cluster
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
+          <!-- Card 3 & Card 4 moved to full-page K8s, Hypervisors & Endpoints tab -->
           <!-- Card 5: Pre-Plan Multi-WAN ISP Uplink & Failover Policy (Max Supported ISPs: 8) -->
           <div class="planner-card" style="grid-column: span 2; border-color:#10b981;">
             <div class="planner-card-header" style="background:rgba(16, 185, 129, 0.14);">
@@ -6341,42 +6237,6 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           </div>
         </div>
 
-        <!-- Section 3.5: Virtualization (Hypervisor / VM) & Kubernetes Cluster Topology Schedule -->
-        <div class="matrix-device-card" style="border-color:rgba(59, 130, 246, 0.45);">
-          <div class="matrix-device-header" style="background:rgba(30, 58, 138, 0.25);">
-            <div>
-              <strong style="font-size:15px;">&#x2638; Virtualization (Hypervisor / VM) &amp; Kubernetes Cluster Topology Schedule (${{vmAndK8sNodes.length}} Nodes)</strong>
-              <span style="color:var(--text-secondary); font-size:12px; margin-left:10px;">
-                Validates Hypervisor vSwitch 802.1Q VLAN Trunking, VM Guest Placement, and K8s Pod/Service/VIP Subnets
-              </span>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn-mini" style="border-color:#60a5fa; color:#93c5fd;" onclick="quickDeployK8sClusterBlueprint()">
-                + Quick-Plan 3-Node K8s Cluster
-              </button>
-            </div>
-          </div>
-          <div style="overflow-x:auto;">
-            <table class="port-matrix">
-              <thead>
-                <tr>
-                  <th>Node &amp; Role</th>
-                  <th>Hypervisor Host / vSwitch</th>
-                  <th>Physical Switch Trunk Port</th>
-                  <th>VLAN &amp; Node IP</th>
-                  <th>Physical Port Trunk Validation</th>
-                  <th>Compute Specs</th>
-                  <th>Kubernetes Cluster / CNI / Pod &amp; Svc CIDR / VIP</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${{vmK8sRowsHtml || '<tr><td colspan="8" style="color:var(--text-secondary);">No Hypervisors, VMs, or Kubernetes nodes planned yet. Use Card 4 or the toolbar above to add them.</td></tr>'}}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
         <!-- Section 4: IPAM & Pre-VLANning Master Schedule Table -->
         <div class="matrix-device-card">
           <div class="matrix-device-header">
@@ -6446,6 +6306,242 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
       renderPlannerTopologyCanvas();
       renderPlannerSideEditor();
+    }}
+
+    function renderComputeK8sView() {{
+      const container = document.getElementById('compute-container');
+      if (!container) return;
+
+      const vlanOptionsHtml = TOPOLOGY.vlans.map(v =>
+        `<option value="${{v.vlan_id}}">VLAN ${{v.vlan_id}} — ${{v.name}} (${{v.subnet}})</option>`
+      ).join('');
+
+      const deviceOptionsHtml = TOPOLOGY.devices.map(d =>
+        `<option value="${{d.mac}}">${{d.name}} (${{d.ip}})</option>`
+      ).join('');
+
+      const hypervisors = TOPOLOGY.clients.filter(c => c.node_type === 'hypervisor');
+      const hypervisorOptionsHtml = hypervisors.length
+        ? hypervisors.map(h => `<option value="${{h.mac}}">${{h.name}} (${{h.ip}} • ${{h.vswitch || 'vmbr0'}})</option>`).join('')
+        : '<option value="">No Hypervisor Planned Yet (Bare-Metal / Switch Direct)</option>';
+
+      const vmAndK8sNodes = TOPOLOGY.clients.filter(c =>
+        c.node_type === 'hypervisor' || c.node_type === 'vm' || c.node_type === 'k8s_control_plane' || c.node_type === 'k8s_worker' || c.vm_host_mac || c.k8s_cluster
+      );
+
+      const vmK8sRowsHtml = vmAndK8sNodes.map(c => {{
+        const hyp = c.vm_host_mac ? TOPOLOGY.clients.find(h => (h.mac || '').toLowerCase() === c.vm_host_mac.toLowerCase()) : null;
+        const parentDev = hyp
+          ? TOPOLOGY.devices.find(d => (d.mac || '').toLowerCase() === (hyp.parent_mac || '').toLowerCase())
+          : TOPOLOGY.devices.find(d => (d.mac || '').toLowerCase() === (c.parent_mac || '').toLowerCase());
+        const physPortIdx = hyp ? hyp.parent_port : c.parent_port;
+        const physPortObj = (parentDev && physPortIdx != null)
+          ? parentDev.ports.find(p => p.port_idx === physPortIdx)
+          : null;
+
+        let vlanOnTrunk = true;
+        if (physPortObj && c.vlan_id != null) {{
+          vlanOnTrunk = physPortObj.native_vlan === c.vlan_id || (physPortObj.tagged_vlans || []).includes(c.vlan_id);
+        }}
+
+        let badgeColor = '#0284c7';
+        let badgeLabel = 'VM GUEST';
+        if (c.node_type === 'k8s_control_plane') {{ badgeColor = '#2563eb'; badgeLabel = 'K8S CP'; }}
+        if (c.node_type === 'k8s_worker') {{ badgeColor = '#059669'; badgeLabel = 'K8S WORKER'; }}
+        if (c.node_type === 'hypervisor') {{ badgeColor = '#d97706'; badgeLabel = 'HYPERVISOR'; }}
+
+        const computeSpec = c.node_type === 'hypervisor'
+          ? `${{c.vcpu || 64}}C / ${{c.ram_gb || 256}}GB`
+          : `${{c.vcpu || 4}} vCPU / ${{c.ram_gb || 16}}GB`;
+
+        const k8sDetails = c.k8s_cluster
+          ? `<span style="color:#93c5fd; font-weight:700;">${{escapeHtml(c.k8s_cluster)}}</span> &bull; ${{escapeHtml(c.k8s_cni || 'Cilium')}}<br/><span style="font-size:10px; color:var(--text-secondary);">Pod: ${{escapeHtml(c.k8s_pod_cidr || '10.244.0.0/16')}} &bull; VIP: ${{escapeHtml(c.k8s_api_vip || 'N/A')}}</span>`
+          : (c.node_type === 'hypervisor' ? `<span style="color:#fcd34d; font-size:11px;">${{escapeHtml(c.hypervisor || 'Proxmox VE')}} • ${{escapeHtml(c.vswitch || 'vmbr0')}}</span>` : '<span style="color:var(--text-secondary);">Standard VM Workload</span>');
+
+        return `
+          <tr>
+            <td>
+              <span style="background:${{badgeColor}}; color:#fff; font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:4px; margin-right:6px;">${{badgeLabel}}</span>
+              <strong>${{escapeHtml(c.name)}}</strong>
+            </td>
+            <td>${{hyp ? `${{escapeHtml(hyp.name)}} (${{escapeHtml(hyp.vswitch || 'vmbr0')}})` : (c.node_type === 'hypervisor' ? escapeHtml(c.vswitch || 'vmbr0 (Host)') : 'Bare-Metal / Direct')}}</td>
+            <td>${{parentDev ? `${{escapeHtml(parentDev.name)}} P${{physPortIdx || '?'}}` : 'Unassigned'}}</td>
+            <td><span class="vlan-pill" style="background:${{c.vlan_color || '#3b82f6'}}33; border:1px solid ${{c.vlan_color || '#3b82f6'}}">VLAN ${{c.vlan_id}}</span> <strong style="font-family:monospace; margin-left:4px;">${{escapeHtml(c.ip)}}</strong></td>
+            <td>
+              ${{physPortObj
+                ? (vlanOnTrunk
+                    ? `<span class="cell-badge cell-native">&#x2705; VLAN ${{c.vlan_id}} Allowed on Trunk</span>`
+                    : `<span class="cell-badge cell-blocked">&#x26D4; VLAN ${{c.vlan_id}} BLOCKED on P${{physPortIdx}}!</span>`)
+                : '<span style="color:var(--text-muted)">No Trunk Port</span>'}}
+            </td>
+            <td>${{computeSpec}}</td>
+            <td>${{k8sDetails}}</td>
+            <td><button class="btn-mini" onclick="removeNodeFromPlanner('${{escapeHtml(c.id)}}', 'client')">&times;</button></td>
+          </tr>
+        `;
+      }}).join('');
+
+      container.innerHTML = `
+        <div class="export-toolbar">
+          <div>
+            <h2 style="font-size:17px; font-weight:800; color:var(--text-primary); margin-bottom:4px;">&#x2638; Kubernetes, Hypervisor &amp; Endpoint Pre-Configuration</h2>
+            <div style="font-size:12px; color:var(--text-secondary);">
+              Full-page workspace for pre-planning Hypervisor vSwitch trunks, VM guests, Kubernetes clusters (CNI, Pod/Service CIDRs, API/Ingress VIPs), and static endpoint hosts.
+            </div>
+          </div>
+          <div class="export-actions">
+            <button class="btn-auth btn-apikey" onclick="quickDeployK8sClusterBlueprint()">+ Quick 3-Node K8s Cluster</button>
+            <button class="btn-auth btn-login" onclick="switchView('planning')">&#x1F4D0; Back to Pre-Planning Studio</button>
+          </div>
+        </div>
+
+        <!-- Full-Width Card: Hypervisor, VM & Kubernetes Cluster Topology -->
+        <div class="planner-card" style="border-color:#3b82f6; margin-bottom:18px;">
+          <div class="planner-card-header" style="background:rgba(59, 130, 246, 0.14);">
+            <h3>1. Pre-Plan Hypervisor, VM &amp; Kubernetes Cluster Topology</h3>
+            <span style="font-size:11px; color:#38bdf8;">Hypervisor vSwitch, VM Guest &amp; K8s CNI/VIP</span>
+          </div>
+          <div class="planner-card-body">
+            <div class="planner-form-row">
+              <div class="planner-input-group">
+                <label>Virtualization / K8s Role</label>
+                <select id="plan-vmk8s-type">
+                  <option value="k8s_worker">Kubernetes Worker Node (VM / Bare-Metal)</option>
+                  <option value="k8s_control_plane">Kubernetes Control Plane + API VIP</option>
+                  <option value="vm">Virtual Machine Guest (Proxmox / ESXi)</option>
+                  <option value="hypervisor">Hypervisor Host (Proxmox VE / ESXi Server)</option>
+                </select>
+              </div>
+              <div class="planner-input-group">
+                <label>Node Hostname</label>
+                <input type="text" id="plan-vmk8s-name" placeholder="K8s-Prod-Worker-02" value="K8s-Prod-Worker-02" />
+              </div>
+              <div class="planner-input-group">
+                <label>Assigned VLAN &amp; Node IP</label>
+                <div style="display:flex; gap:6px;">
+                  <select id="plan-vmk8s-vlan" style="flex:1;" onchange="document.getElementById('plan-vmk8s-ip').value = nextAvailableIpInVlan(parseInt(this.value,10))">${{vlanOptionsHtml}}</select>
+                  <input type="text" id="plan-vmk8s-ip" value="10.10.20.22" style="width:125px;" />
+                </div>
+              </div>
+            </div>
+            <div class="planner-form-row">
+              <div class="planner-input-group">
+                <label>Hosted on Hypervisor (vSwitch Bridge)</label>
+                <select id="plan-vmk8s-hyp">
+                  ${{hypervisorOptionsHtml}}
+                  <option value="">Bare-Metal (Direct to Physical Switch)</option>
+                </select>
+              </div>
+              <div class="planner-input-group">
+                <label>vCPU / RAM (GB) &amp; OS / vSwitch</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="number" id="plan-vmk8s-cpu" value="8" min="1" max="128" style="width:65px;" title="vCPU Cores" />
+                  <input type="number" id="plan-vmk8s-ram" value="32" min="1" max="1024" style="width:75px;" title="RAM (GB)" />
+                  <input type="text" id="plan-vmk8s-os" value="Talos Linux K8s" style="flex:1;" placeholder="OS or vSwitch" />
+                </div>
+              </div>
+              <div class="planner-input-group">
+                <label>K8s Cluster Name &amp; CNI Plugin</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="plan-vmk8s-cluster" value="prod-k8s-01" style="flex:1;" placeholder="Cluster" />
+                  <input type="text" id="plan-vmk8s-cni" value="Cilium eBPF" style="width:125px;" placeholder="CNI" />
+                </div>
+              </div>
+            </div>
+            <div class="planner-form-row">
+              <div class="planner-input-group">
+                <label>K8s Pod CIDR / Service CIDR</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="plan-vmk8s-podcidr" value="10.244.2.0/24" style="flex:1;" placeholder="Pod CIDR" />
+                  <input type="text" id="plan-vmk8s-svccidr" value="10.96.0.0/12" style="flex:1;" placeholder="Service CIDR" />
+                </div>
+              </div>
+              <div class="planner-input-group">
+                <label>K8s API / MetalLB Ingress VIP</label>
+                <input type="text" id="plan-vmk8s-vip" value="10.10.20.100" placeholder="10.10.20.100" />
+              </div>
+              <div style="display:flex; gap:8px; align-items:flex-end;">
+                <button class="btn-auth btn-login" style="flex:1; justify-content:center;" onclick="addPlannedVmOrK8sFromForm()">
+                  + Add VM / K8s Node
+                </button>
+                <button class="btn-auth btn-apikey" style="justify-content:center;" onclick="quickDeployK8sClusterBlueprint()" title="Auto-create 1 Control Plane + 2 Worker VMs on the selected VLAN">
+                  + 3-Node K8s Cluster
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full-Width Card: Preconfigure Static Endpoints / Servers -->
+        <div class="planner-card" style="margin-bottom:18px;">
+          <div class="planner-card-header">
+            <h3>2. Preconfigure Static Endpoints &amp; Server Hosts</h3>
+            <span style="font-size:11px; color:#fbbf24;">Static IP &amp; Switch Port Assignment</span>
+          </div>
+          <div class="planner-card-body">
+            <div class="planner-form-row">
+              <div class="planner-input-group">
+                <label>Endpoint / Server Name</label>
+                <input type="text" id="plan-cl-name" placeholder="NAS-Backup-Vault" value="NAS-Backup-Vault" />
+              </div>
+              <div class="planner-input-group">
+                <label>Pre-Allocated IPv4 Address</label>
+                <input type="text" id="plan-cl-ip" placeholder="10.10.20.25" value="10.10.20.25" />
+              </div>
+              <div class="planner-input-group">
+                <label>Assigned VLAN</label>
+                <select id="plan-cl-vlan">${{vlanOptionsHtml}}</select>
+              </div>
+            </div>
+            <div class="planner-form-row">
+              <div class="planner-input-group">
+                <label>Connected Switch / AP</label>
+                <select id="plan-cl-dev">${{deviceOptionsHtml}}</select>
+              </div>
+              <div class="planner-input-group">
+                <label>Switch Port #</label>
+                <input type="number" id="plan-cl-port" value="4" min="1" max="52" />
+              </div>
+              <div style="display:flex; align-items:flex-end;">
+                <button class="btn-auth btn-login" style="width:100%; justify-content:center;" onclick="addPlannedClient()">
+                  + Add Pre-Addressed Host
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full-Width Schedule Table: Virtualization (Hypervisor / VM) & Kubernetes Cluster Topology -->
+        <div class="matrix-device-card" style="border-color:rgba(59, 130, 246, 0.45);">
+          <div class="matrix-device-header" style="background:rgba(30, 58, 138, 0.25);">
+            <div>
+              <strong style="font-size:15px;">&#x2638; Virtualization (Hypervisor / VM) &amp; Kubernetes Cluster Topology Schedule (${{vmAndK8sNodes.length}} Nodes)</strong>
+              <span style="color:var(--text-secondary); font-size:12px; margin-left:10px;">
+                Validates Hypervisor vSwitch 802.1Q VLAN Trunking, VM Guest Placement, and K8s Pod/Service/VIP Subnets
+              </span>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="port-matrix">
+              <thead>
+                <tr>
+                  <th>Node &amp; Role</th>
+                  <th>Hypervisor Host / vSwitch</th>
+                  <th>Physical Switch Trunk Port</th>
+                  <th>VLAN &amp; Node IP</th>
+                  <th>Physical Port Trunk Validation</th>
+                  <th>Compute Specs</th>
+                  <th>Kubernetes Cluster / CNI / Pod &amp; Svc CIDR / VIP</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${{vmK8sRowsHtml || '<tr><td colspan="8" style="color:var(--text-secondary);">No Hypervisors, VMs, or Kubernetes nodes planned yet. Use the form above to add them.</td></tr>'}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
     }}
 
     /* ============================================================================
