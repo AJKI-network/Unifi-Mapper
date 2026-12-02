@@ -7088,6 +7088,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.style.opacity = '0.68';
+        g.setAttribute('data-link-src', link.source);
+        g.setAttribute('data-link-dst', link.target);
         if (link.is_bottleneck) {{
           const halo = document.createElementNS('http://www.w3.org/2000/svg', 'line');
           halo.setAttribute('x1', srcPos.x);
@@ -7166,6 +7168,12 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         const boxH = 17;
 
         const pillTarget = linkPillsLayer || g;
+        const pGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        pGroup.setAttribute('data-link-src', link.source);
+        pGroup.setAttribute('data-link-dst', link.target);
+        pGroup.setAttribute('data-orig-midx', String(midX));
+        pGroup.setAttribute('data-orig-midy', String(midY));
+
         const pRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         pRect.setAttribute('x', midX - boxW / 2);
         pRect.setAttribute('y', midY - boxH / 2);
@@ -7175,7 +7183,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         pRect.setAttribute('fill', link.is_bottleneck ? (link.bottleneck_severity === 'critical' ? '#3b0712' : '#3b2106') : '#0f172ae6');
         pRect.setAttribute('stroke', link.is_bottleneck ? (link.bottleneck_severity === 'critical' ? '#ef4444' : '#f59e0b') : stroke);
         pRect.setAttribute('stroke-width', '1');
-        pillTarget.appendChild(pRect);
+        pGroup.appendChild(pRect);
 
         const pBar = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         pBar.setAttribute('x', midX - boxW / 2 + 1.5);
@@ -7184,7 +7192,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         pBar.setAttribute('height', String(boxH - 4));
         pBar.setAttribute('rx', '1');
         pBar.setAttribute('fill', ltStyle.color);
-        pillTarget.appendChild(pBar);
+        pGroup.appendChild(pBar);
 
         const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         txt.setAttribute('x', midX + 2);
@@ -7194,7 +7202,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         txt.setAttribute('font-size', '8.6');
         txt.setAttribute('font-weight', '700');
         txt.textContent = label;
-        pillTarget.appendChild(txt);
+        pGroup.appendChild(txt);
+        pillTarget.appendChild(pGroup);
 
         plannerPillDescriptors.push({{
           pillRect: pRect,
@@ -7228,6 +7237,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         if (gwPos) {{
           const wg = document.createElementNS('http://www.w3.org/2000/svg', 'g');
           wg.style.opacity = allowsVlan ? '0.72' : '0.22';
+          wg.setAttribute('data-link-src', isp.id);
+          wg.setAttribute('data-link-dst', targetGw.mac);
           const wPillTarget = linkPillsLayer || wg;
           const wLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
           wLine.setAttribute('x1', ispPos.x);
@@ -7369,6 +7380,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.style.opacity = '0.68';
+        g.setAttribute('data-link-src', link.source);
+        g.setAttribute('data-link-dst', link.target);
         g.setAttribute('class', hasVlan ? 'draggable-node' : 'locked-node');
         g.setAttribute('transform', `translate(${{pos.x - 95}}, ${{pos.y - 34}})`);
         g.style.opacity = hasVlan ? '1' : '0.28';
@@ -7463,6 +7476,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.style.opacity = '0.68';
+        g.setAttribute('data-link-src', link.source);
+        g.setAttribute('data-link-dst', link.target);
         g.setAttribute('class', hasVlan ? 'draggable-node' : 'locked-node');
         g.setAttribute('transform', `translate(${{pos.x - halfW}}, ${{pos.y - halfH}})`);
         g.style.opacity = hasVlan ? '1' : '0.2';
@@ -7580,6 +7595,40 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         plannerPanning = true;
         plannerPanStart = {{ x: e.clientX - plannerTransform.x, y: e.clientY - plannerTransform.y }};
       }};
+      function updatePlannerLinksInDom(nodeId) {{
+        const linkGroups = document.querySelectorAll('#planner-links-layer > g');
+        linkGroups.forEach(lg => {{
+          const src = lg.getAttribute('data-link-src');
+          const dst = lg.getAttribute('data-link-dst');
+          if (src !== nodeId && dst !== nodeId) return;
+          const sp = positions[src];
+          const dp = positions[dst];
+          if (!sp || !dp) return;
+          lg.querySelectorAll('line').forEach(ln => {{
+            ln.setAttribute('x1', sp.x);
+            ln.setAttribute('y1', sp.y);
+            ln.setAttribute('x2', dp.x);
+            ln.setAttribute('y2', dp.y);
+          }});
+        }});
+        const pillGroups = document.querySelectorAll('#planner-link-pills-layer > g');
+        pillGroups.forEach(pg => {{
+          const src = pg.getAttribute('data-link-src');
+          const dst = pg.getAttribute('data-link-dst');
+          if (src !== nodeId && dst !== nodeId) return;
+          const sp = positions[src];
+          const dp = positions[dst];
+          if (!sp || !dp) return;
+          const origMx = parseFloat(pg.getAttribute('data-orig-midx'));
+          const origMy = parseFloat(pg.getAttribute('data-orig-midy'));
+          if (!isNaN(origMx) && !isNaN(origMy)) {{
+            const newMx = (sp.x + dp.x) / 2;
+            const newMy = (sp.y + dp.y) / 2;
+            pg.setAttribute('transform', `translate(${{newMx - origMx}}, ${{newMy - origMy}})`);
+          }}
+        }});
+      }}
+
       svg.onmousemove = (e) => {{
         if (plannerDragNode) {{
           const dx = (e.clientX - plannerDragNode.startX) / plannerTransform.k;
@@ -7589,6 +7638,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           const ny = plannerDragNode.origY + dy;
           positions[plannerDragNode.id] = {{ x: nx, y: ny }};
           plannerDragNode.el.setAttribute('transform', `translate(${{nx - plannerDragNode.ox}}, ${{ny - plannerDragNode.oy}})`);
+          updatePlannerLinksInDom(plannerDragNode.id);
           return;
         }}
         if (!plannerPanning) return;
