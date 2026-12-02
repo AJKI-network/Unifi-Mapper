@@ -7380,8 +7380,6 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.style.opacity = '0.68';
-        g.setAttribute('data-link-src', link.source);
-        g.setAttribute('data-link-dst', link.target);
         g.setAttribute('class', hasVlan ? 'draggable-node' : 'locked-node');
         g.setAttribute('transform', `translate(${{pos.x - 95}}, ${{pos.y - 34}})`);
         g.style.opacity = hasVlan ? '1' : '0.28';
@@ -7476,8 +7474,6 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.style.opacity = '0.68';
-        g.setAttribute('data-link-src', link.source);
-        g.setAttribute('data-link-dst', link.target);
         g.setAttribute('class', hasVlan ? 'draggable-node' : 'locked-node');
         g.setAttribute('transform', `translate(${{pos.x - halfW}}, ${{pos.y - halfH}})`);
         g.style.opacity = hasVlan ? '1' : '0.2';
