@@ -5982,6 +5982,9 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
               <button class="palette-btn" onclick="autoLayoutTopologyPlanner()">
                 &#x2728; Auto-Arrange Hierarchy
               </button>
+              <button class="palette-btn" onclick="centerPlannerCamera()">
+                &#x1F3AF; Center View
+              </button>
             </div>
           </div>
 
@@ -6591,6 +6594,35 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       computeDefaultHierarchicalLayout();
       savePositions();
       renderPlanningStudio();
+    }}
+
+    function centerPlannerCamera() {{
+      const svg = document.getElementById('planner-topology-svg');
+      const vp = document.getElementById('planner-vp-group');
+      if (svg && vp) {{
+        try {{
+          const bbox = vp.getBBox();
+          const vw = svg.clientWidth || svg.getBoundingClientRect().width;
+          const vh = svg.clientHeight || svg.getBoundingClientRect().height;
+          if (bbox.width > 0 && bbox.height > 0 && vw > 0 && vh > 0) {{
+            const pad = 36;
+            const availW = Math.max(100, vw - pad * 2);
+            const availH = Math.max(100, vh - pad * 2);
+            const k = Math.max(0.2, Math.min(1.25, Math.min(availW / bbox.width, availH / bbox.height)));
+            const cx = bbox.x + bbox.width / 2;
+            const cy = bbox.y + bbox.height / 2;
+            plannerTransform = {{
+              x: (vw / 2) - (cx * k),
+              y: (vh / 2) - (cy * k),
+              k: k,
+            }};
+            vp.setAttribute('transform', `translate(${{plannerTransform.x}}, ${{plannerTransform.y}}) scale(${{plannerTransform.k}})`);
+            return;
+          }}
+        }} catch (e) {{}}
+      }}
+      plannerTransform = {{ x: 30, y: 20, k: 0.78 }};
+      renderPlannerTopologyCanvas();
     }}
 
     function nextAvailableIpInVlan(vlanId) {{
