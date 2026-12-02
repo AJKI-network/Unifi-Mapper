@@ -1139,13 +1139,15 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
     .topo-planner-workspace {{
       display: grid;
-      grid-template-columns: 1fr 330px;
-      height: 510px;
+      grid-template-columns: 1fr 340px;
+      min-height: 540px;
+      height: auto;
       background: radial-gradient(circle at center, #141e33 0%, #0b0f19 100%);
     }}
 
     #planner-topology-svg {{
       width: 100%;
+      min-height: 540px;
       height: 100%;
       cursor: grab;
       border-right: 1px solid var(--border);
@@ -1156,11 +1158,11 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
     }}
 
     .planner-side-editor {{
-      padding: 14px;
-      overflow-y: auto;
+      padding: 12px 14px;
+      overflow-y: visible;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 9px;
       background: rgba(17, 24, 39, 0.75);
     }}
 
@@ -7571,7 +7573,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       const cl = TOPOLOGY.clients.find(c => c.id === targetId);
 
       const vlanOpts = TOPOLOGY.vlans.map(v =>
-        `<option value="${{v.vlan_id}}">VLAN ${{v.vlan_id}} — ${{v.name}} (${{v.subnet}})</option>`
+        `<option value="${{v.vlan_id}}">VLAN ${{v.vlan_id}}</option>`
       ).join('');
 
       if (isp) {{
@@ -7614,7 +7616,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       }} else if (dev) {{
         const parentMac = (dev.uplink && dev.uplink.uplink_mac) || '';
         const otherDevs = TOPOLOGY.devices.filter(d => d.mac !== dev.mac).map(d =>
-          `<option value="${{d.mac}}" ${{d.mac === parentMac ? 'selected' : ''}}>${{d.name}} (${{d.ip}})</option>`
+          `<option value="${{d.mac}}" ${{d.mac === parentMac ? 'selected' : ''}}>${{escapeHtml(d.name)}}</option>`
         ).join('');
 
         const upSpeed = (dev.uplink && dev.uplink.speed) || 10000;
