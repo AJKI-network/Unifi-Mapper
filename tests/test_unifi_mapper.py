@@ -126,6 +126,9 @@ class TestUniFiMapper(unittest.TestCase):
             html_txt = out.read_text(encoding="utf-8")
             self.assertIn("function escapeHtml(val)", html_txt)
             self.assertIn("async function apiFetch(", html_txt)
+            self.assertIn("renderDesignCenter", html_txt)
+            self.assertIn("Cable_Schedule", html_txt)
+            self.assertIn("BOM_Budget", html_txt)
             self.assertNotIn("<script>alert(1)</script>", html_txt)
 
     def test_provisioner_template_and_compatibility(self) -> None:

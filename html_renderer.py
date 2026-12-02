@@ -787,6 +787,51 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       user-select: text;
     }}
 
+    /* Design Center (Floorplan, Rack Elevation & BOM) */
+    #design-view {{
+      display: none;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 28px 40px 28px;
+      user-select: text;
+    }}
+
+    .floorplan-stage {{
+      position: relative;
+      width: 100%;
+      height: 520px;
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background-image: linear-gradient(rgba(51,65,85,0.22) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(51,65,85,0.22) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }}
+
+    .rack-frame {{
+      background: #090d16;
+      border: 3px solid #475569;
+      border-radius: 8px;
+      padding: 10px 14px;
+      max-width: 540px;
+    }}
+
+    .rack-unit {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      margin-bottom: 4px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      font-size: 12px;
+      gap: 8px;
+    }}
+
     .cap-grid {{
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
@@ -1537,6 +1582,9 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       <button class="view-tab" onclick="switchView('capacity')" id="tab-capacity">
         &#x1F9EE; Capacity Calculator
       </button>
+      <button class="view-tab" onclick="switchView('design')" id="tab-design">
+        &#x1F3A8; Design Center
+      </button>
     </div>
 
     <div class="header-right">
@@ -1709,6 +1757,11 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       <!-- View 6: Approximate Network Capacity Calculator -->
       <div id="capacity-view">
         <div id="capacity-container"></div>
+      </div>
+
+      <!-- View 7: UniFi Design Center (Floorplan, Rack Elevation & BOM) -->
+      <div id="design-view">
+        <div id="design-container"></div>
       </div>
     </main>
 
@@ -2414,6 +2467,7 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       document.getElementById('planning-view').style.display = viewName === 'planning' ? 'block' : 'none';
       document.getElementById('export-view').style.display = viewName === 'export' ? 'block' : 'none';
       document.getElementById('capacity-view').style.display = viewName === 'capacity' ? 'block' : 'none';
+      document.getElementById('design-view').style.display = viewName === 'design' ? 'block' : 'none';
 
       renderAll();
     }}
@@ -2458,6 +2512,8 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         renderExportDocsView();
       }} else if (currentView === 'capacity') {{
         renderCapacityCalculator();
+      }} else if (currentView === 'design') {{
+        renderDesignCenter();
       }}
       renderInspector();
     }}
@@ -8104,6 +8160,31 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         a.detail || '',
       ]);
 
+      const cableRows = (TOPOLOGY.links || [])
+        .filter(l => l.kind !== 'vm_guest_link' && l.kind !== 'wireless_client' && !l.is_wireless)
+        .map((l, idx) => [
+          `RUN-${{String(idx + 1).padStart(3, '0')}}`,
+          l.source_name || l.source || '',
+          l.source_port != null ? `Port ${{l.source_port}}` : (l.source_port_name || ''),
+          l.target_name || l.target || '',
+          l.target_port != null ? `Port ${{l.target_port}}` : (l.target_port_name || ''),
+          l.medium || 'Cat6 RJ45 Copper',
+          l.speed ? `${{l.speed}} Mbps` : '',
+          (l.allowed_vlans || []).map(v => `V${{v}}`).join(', '),
+          l.is_bottleneck ? 'Bottleneck / Review' : 'OK',
+        ]);
+
+      const bomSummary = computeBomSummary();
+      const bomRows = bomSummary.items.map(b => [
+        b.model,
+        b.role,
+        String(b.qty),
+        String(b.portsTotal),
+        `${{b.poeBudgetW}} W`,
+        `$${{b.unitPrice}}`,
+        `$${{b.qty * b.unitPrice}}`,
+      ]);
+
       return [
         {{
           key: 'Summary',
@@ -8164,6 +8245,18 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           title: 'Pre-Flight Network Audit & Conflict Checks',
           headers: ['Severity', 'Category', 'Finding', 'Details'],
           rows: auditRows,
+        }},
+        {{
+          key: 'Cable_Schedule',
+          title: 'Cable Run & Patch Schedule',
+          headers: ['Run ID', 'Source Device', 'Source Port', 'Destination', 'Dest Port', 'Cable / Medium', 'Speed', 'VLANs', 'Status'],
+          rows: cableRows,
+        }},
+        {{
+          key: 'BOM_Budget',
+          title: 'Bill of Materials (BOM) & Hardware Budget',
+          headers: ['Model', 'Role', 'Qty', 'Total Ports', 'PoE Budget', 'Est. Unit ($)', 'Est. Subtotal ($)'],
+          rows: bomRows,
         }},
       ];
     }}
@@ -8525,6 +8618,378 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           </div>
         </div>
       `;
+    }}
+
+    /* UniFi Design Center: Floorplan & WiFi/Camera Coverage, Rack Elevation, and BOM */
+    const UNIFI_MODEL_CATALOG = {{
+      UDMPRO: {{ role: 'gateway', u: 1, ports: 11, poeBudget: 0, price: 379 }},
+      UDMPROMAX: {{ role: 'gateway', u: 1, ports: 11, poeBudget: 0, price: 599 }},
+      UDMSE: {{ role: 'gateway', u: 1, ports: 11, poeBudget: 180, price: 499 }},
+      UCGULTRA: {{ role: 'gateway', u: 0, ports: 5, poeBudget: 0, price: 129 }},
+      UCGMAX: {{ role: 'gateway', u: 0, ports: 5, poeBudget: 0, price: 199 }},
+      UCGFIBER: {{ role: 'gateway', u: 0, ports: 7, poeBudget: 30, price: 279 }},
+      UX: {{ role: 'gateway', u: 0, ports: 2, poeBudget: 0, price: 149 }},
+      USL24P: {{ role: 'switch', u: 1, ports: 26, poeBudget: 400, price: 699 }},
+      USL48P: {{ role: 'switch', u: 1, ports: 52, poeBudget: 600, price: 1099 }},
+      USL8LP: {{ role: 'switch', u: 0, ports: 10, poeBudget: 120, price: 479 }},
+      USW24P: {{ role: 'switch', u: 1, ports: 26, poeBudget: 95, price: 379 }},
+      USW16P: {{ role: 'switch', u: 1, ports: 18, poeBudget: 42, price: 299 }},
+      US8P60: {{ role: 'switch', u: 0, ports: 8, poeBudget: 42, price: 109 }},
+      U6PRO: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 13, price: 159 }},
+      U6ENT: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 22, price: 279 }},
+      U7PRO: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 21, price: 189 }},
+      U6LITE: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 12, price: 99 }},
+      UNVR: {{ role: 'nvr', u: 1, ports: 2, poeBudget: 0, price: 299 }},
+      PATCH24: {{ role: 'accessory', u: 1, ports: 24, poeBudget: 0, price: 29 }},
+      UPS2U: {{ role: 'power', u: 2, ports: 0, poeBudget: 0, price: 399 }},
+    }};
+
+    let designState = {{
+      subTab: 'floorplan', // 'floorplan' | 'rack' | 'bom'
+      bgDataUrl: '',
+      band: '5G', // '2.4G' | '5G' | '6G'
+      scaleFtPer100Px: 20,
+      items: [], // {{ id, kind: 'ap'|'cam', name, x, y, angle }}
+      selectedId: null,
+      rackItems: null, // lazy-seeded from TOPOLOGY.devices
+    }};
+
+    function computeBomSummary() {{
+      const counts = {{}};
+      let totalPortsAvailable = 0;
+      let totalPortsUsed = 0;
+      let totalPoeBudgetW = 0;
+      let totalPoeDrawW = 0;
+
+      (TOPOLOGY.devices || []).forEach(d => {{
+        const model = (d.model || 'UNIFI-DEV').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const spec = UNIFI_MODEL_CATALOG[model] || {{ role: d.role || 'device', u: 1, ports: (d.ports || []).length, poeBudget: 0, poeDraw: d.role === 'ap' ? 13 : 0, price: 199 }};
+        if (!counts[model]) {{
+          counts[model] = {{ model: d.model || model, role: d.role || spec.role, qty: 0, portsTotal: 0, poeBudgetW: 0, unitPrice: spec.price }};
+        }}
+        const pCount = (d.ports || []).length || spec.ports;
+        const pUsed = (d.ports || []).filter(p => p.up).length;
+        counts[model].qty += 1;
+        counts[model].portsTotal += pCount;
+        counts[model].poeBudgetW += spec.poeBudget;
+        totalPortsAvailable += pCount;
+        totalPortsUsed += pUsed;
+        totalPoeBudgetW += spec.poeBudget;
+        totalPoeDrawW += spec.poeDraw || 0;
+      }});
+
+      const items = Object.values(counts);
+      const totalCost = items.reduce((acc, i) => acc + (i.qty * i.unitPrice), 0);
+      return {{ items, totalPortsAvailable, totalPortsUsed, totalPoeBudgetW, totalPoeDrawW, totalCost }};
+    }}
+
+    function ensureRackItems() {{
+      if (designState.rackItems !== null) return designState.rackItems;
+      const list = [];
+      (TOPOLOGY.devices || []).forEach(d => {{
+        if (d.role === 'gateway' || d.role === 'switch') {{
+          const m = (d.model || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+          const spec = UNIFI_MODEL_CATALOG[m] || {{ u: 1 }};
+          if (spec.u > 0) {{
+            list.push({{ id: d.mac || d.name, name: d.name, model: d.model || d.role, role: d.role, u: spec.u }});
+          }}
+        }}
+      }});
+      designState.rackItems = list;
+      return list;
+    }}
+
+    function switchDesignSubTab(tab) {{
+      designState.subTab = tab;
+      renderDesignCenter();
+    }}
+
+    function uploadFloorplanBg(evt) {{
+      const file = evt.target.files && evt.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {{
+        designState.bgDataUrl = e.target.result;
+        renderDesignCenter();
+      }};
+      reader.readAsDataURL(file);
+    }}
+
+    function loadFloorplanFromTopology() {{
+      const aps = (TOPOLOGY.devices || []).filter(d => d.role === 'ap');
+      const cams = (TOPOLOGY.clients || []).filter(c => (c.name || '').toLowerCase().includes('cam') || c.vlan_id === 40);
+      const items = [];
+      aps.forEach((ap, idx) => {{
+        items.push({{ id: ap.mac || `ap_${{idx}}`, kind: 'ap', name: ap.name, x: 160 + (idx % 4) * 180, y: 150 + Math.floor(idx / 4) * 160, angle: 0 }});
+      }});
+      cams.forEach((cam, idx) => {{
+        items.push({{ id: cam.mac || `cam_${{idx}}`, kind: 'cam', name: cam.name, x: 120 + (idx % 5) * 150, y: 360, angle: 45 }});
+      }});
+      if (!items.length) {{
+        items.push({{ id: 'ap_demo_1', kind: 'ap', name: 'Planned AP-1', x: 240, y: 220, angle: 0 }});
+      }}
+      designState.items = items;
+      designState.selectedId = items[0] ? items[0].id : null;
+      renderDesignCenter();
+    }}
+
+    function addFloorplanItem(kind) {{
+      const id = `${{kind}}_${{Date.now()}}`;
+      const count = designState.items.filter(i => i.kind === kind).length + 1;
+      designState.items.push({{
+        id,
+        kind,
+        name: kind === 'ap' ? `AP-${{count}}` : `Camera-${{count}}`,
+        x: 180 + (count * 40) % 400,
+        y: 200 + (count * 30) % 200,
+        angle: 0,
+      }});
+      designState.selectedId = id;
+      renderDesignCenter();
+    }}
+
+    function updateDesignItemAngle(angle) {{
+      const it = designState.items.find(i => i.id === designState.selectedId);
+      if (!it) return;
+      it.angle = parseInt(angle, 10) || 0;
+      renderDesignCenter();
+    }}
+
+    function removeFloorplanItem(id) {{
+      designState.items = designState.items.filter(i => i.id !== id);
+      if (designState.selectedId === id) designState.selectedId = null;
+      renderDesignCenter();
+    }}
+
+    function startFloorplanDrag(evt, id) {{
+      evt.stopPropagation();
+      designState.selectedId = id;
+      const stage = document.getElementById('fp-stage');
+      if (!stage) return;
+      const rect = stage.getBoundingClientRect();
+      const it = designState.items.find(i => i.id === id);
+      if (!it) return;
+      const startX = evt.clientX;
+      const startY = evt.clientY;
+      const origX = it.x;
+      const origY = it.y;
+
+      function onMove(ev) {{
+        it.x = Math.max(20, Math.min(rect.width - 20, origX + (ev.clientX - startX)));
+        it.y = Math.max(20, Math.min(rect.height - 20, origY + (ev.clientY - startY)));
+        renderDesignCenter();
+      }}
+      function onUp() {{
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      }}
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    }}
+
+    function addRackUnit(name, model, role, u) {{
+      const list = ensureRackItems();
+      list.push({{ id: `rack_${{Date.now()}}`, name, model, role, u }});
+      renderDesignCenter();
+    }}
+
+    function moveRackUnit(idx, dir) {{
+      const list = ensureRackItems();
+      const target = idx + dir;
+      if (target < 0 || target >= list.length) return;
+      const tmp = list[idx];
+      list[idx] = list[target];
+      list[target] = tmp;
+      renderDesignCenter();
+    }}
+
+    function removeRackUnit(idx) {{
+      const list = ensureRackItems();
+      list.splice(idx, 1);
+      renderDesignCenter();
+    }}
+
+    function renderDesignCenter() {{
+      const container = document.getElementById('design-container');
+      if (!container) return;
+
+      const subTabsHtml = `
+        <div class="export-toolbar">
+          <div>
+            <h2 style="font-size:16px; color:var(--text-primary); margin-bottom:4px;">&#x1F3A8; UniFi Design Center Studio</h2>
+            <div style="font-size:12px; color:var(--text-secondary);">
+              Floorplan WiFi &amp; Camera coverage planner, 19&quot; Rack Elevation estimator, and Bill of Materials (BOM).
+            </div>
+          </div>
+          <div class="export-actions">
+            <button class="btn-auth ${{designState.subTab === 'floorplan' ? 'btn-login' : ''}}" onclick="switchDesignSubTab('floorplan')">&#x1F5FA; Floorplan &amp; Coverage</button>
+            <button class="btn-auth ${{designState.subTab === 'rack' ? 'btn-login' : ''}}" onclick="switchDesignSubTab('rack')">&#x1F5C4; Rack Elevation</button>
+            <button class="btn-auth ${{designState.subTab === 'bom' ? 'btn-login' : ''}}" onclick="switchDesignSubTab('bom')">&#x1F9FE; Bill of Materials (BOM)</button>
+          </div>
+        </div>
+      `;
+
+      if (designState.subTab === 'floorplan') {{
+        const pxPerFt = 100 / Math.max(5, designState.scaleFtPer100Px);
+        const bandRadiusFt = designState.band === '2.4G' ? 55 : (designState.band === '6G' ? 28 : 40);
+        const rStrong = Math.round(bandRadiusFt * 0.45 * pxPerFt);
+        const rMed = Math.round(bandRadiusFt * 0.75 * pxPerFt);
+        const rEdge = Math.round(bandRadiusFt * pxPerFt);
+        const selItem = designState.items.find(i => i.id === designState.selectedId);
+
+        const svgItems = designState.items.map(it => {{
+          const isSel = it.id === designState.selectedId;
+          if (it.kind === 'ap') {{
+            return `
+              <g transform="translate(${{it.x}}, ${{it.y}})" style="cursor:move;" onmousedown="startFloorplanDrag(event, '${{escapeHtml(it.id)}}')">
+                <circle r="${{rEdge}}" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.35)" stroke-dasharray="4,4" />
+                <circle r="${{rMed}}" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.45)" />
+                <circle r="${{rStrong}}" fill="rgba(16,185,129,0.22)" />
+                <circle r="14" fill="#1e293b" stroke="${{isSel ? '#ffffff' : '#3b82f6'}}" stroke-width="${{isSel ? 2.5 : 1.5}}" />
+                <text y="4" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">AP</text>
+                <text y="26" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="600">${{escapeHtml(it.name)}}</text>
+              </g>
+            `;
+          }}
+          const fovLen = Math.round(35 * pxPerFt);
+          const rad1 = (it.angle - 35) * Math.PI / 180;
+          const rad2 = (it.angle + 35) * Math.PI / 180;
+          const x1 = Math.round(Math.cos(rad1) * fovLen);
+          const y1 = Math.round(Math.sin(rad1) * fovLen);
+          const x2 = Math.round(Math.cos(rad2) * fovLen);
+          const y2 = Math.round(Math.sin(rad2) * fovLen);
+          return `
+            <g transform="translate(${{it.x}}, ${{it.y}})" style="cursor:move;" onmousedown="startFloorplanDrag(event, '${{escapeHtml(it.id)}}')">
+              <path d="M 0 0 L ${{x1}} ${{y1}} A ${{fovLen}} ${{fovLen}} 0 0 1 ${{x2}} ${{y2}} Z" fill="rgba(239,68,68,0.18)" stroke="rgba(239,68,68,0.5)" />
+              <circle r="12" fill="#1e293b" stroke="${{isSel ? '#ffffff' : '#ef4444'}}" stroke-width="${{isSel ? 2.5 : 1.5}}" />
+              <text y="3.5" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">CAM</text>
+              <text y="24" text-anchor="middle" fill="#fca5a5" font-size="10" font-weight="600">${{escapeHtml(it.name)}}</text>
+            </g>
+          `;
+        }}).join('');
+
+        container.innerHTML = subTabsHtml + `
+          <div class="cap-card" style="margin-bottom:14px;">
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+              <label class="btn-mini" style="cursor:pointer;">
+                &#x1F5BC; Upload Floorplan Image
+                <input type="file" accept="image/*" style="display:none;" onchange="uploadFloorplanBg(event)" />
+              </label>
+              <button class="btn-mini" onclick="loadFloorplanFromTopology()">&#x1F4E5; Load APs &amp; Cams from Map</button>
+              <button class="btn-mini" onclick="addFloorplanItem('ap')">+ Add AP</button>
+              <button class="btn-mini" onclick="addFloorplanItem('cam')">+ Add Camera</button>
+              <span style="font-size:12px; color:var(--text-secondary); margin-left:6px;">Band:
+                <select onchange="designState.band=this.value; renderDesignCenter();" style="background:var(--bg-primary); color:var(--text-primary); border:1px solid var(--border); border-radius:4px; padding:3px 6px;">
+                  <option value="2.4G" ${{designState.band === '2.4G' ? 'selected' : ''}}>2.4 GHz (Long Range)</option>
+                  <option value="5G" ${{designState.band === '5G' ? 'selected' : ''}}>5 GHz (Balanced)</option>
+                  <option value="6G" ${{designState.band === '6G' ? 'selected' : ''}}>6 GHz (High Density)</option>
+                </select>
+              </span>
+              <span style="font-size:12px; color:var(--text-secondary);">Scale (ft/100px):
+                <input type="number" min="5" max="100" value="${{designState.scaleFtPer100Px}}" onchange="designState.scaleFtPer100Px=parseInt(this.value,10)||20; renderDesignCenter();" style="width:58px; background:var(--bg-primary); color:var(--text-primary); border:1px solid var(--border); border-radius:4px; padding:3px 6px;" />
+              </span>
+              ${{selItem && selItem.kind === 'cam' ? `
+                <span style="font-size:12px; color:#fca5a5;">Cam Angle:
+                  <input type="range" min="0" max="359" value="${{selItem.angle}}" oninput="updateDesignItemAngle(this.value)" />
+                </span>
+              ` : ''}}
+              ${{selItem ? `<button class="btn-mini" style="color:#fca5a5;" onclick="removeFloorplanItem('${{escapeHtml(selItem.id)}}')">Remove Selected</button>` : ''}}
+            </div>
+            <div class="floorplan-stage" id="fp-stage">
+              ${{designState.bgDataUrl ? `<img src="${{designState.bgDataUrl}}" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0.65; pointer-events:none;" />` : ''}}
+              <svg width="100%" height="100%" style="position:relative; z-index:2;">
+                ${{svgItems}}
+              </svg>
+            </div>
+          </div>
+        `;
+      }} else if (designState.subTab === 'rack') {{
+        const list = ensureRackItems();
+        const totalU = list.reduce((acc, r) => acc + (r.u || 1), 0);
+        const recRack = totalU <= 6 ? '6U Wall-Mount' : (totalU <= 12 ? '12U Cabinet' : (totalU <= 18 ? '18U Rack' : (totalU <= 24 ? '24U Rack' : '42U Full Rack')));
+        let currentU = 1;
+        const rowsHtml = list.map((r, idx) => {{
+          const uRange = r.u > 1 ? `${{currentU}}U-${{currentU + r.u - 1}}U` : `${{currentU}}U`;
+          currentU += r.u;
+          return `
+            <div class="rack-unit" style="min-height:${{r.u * 36}}px;">
+              <div>
+                <span style="color:#60a5fa; font-weight:800; margin-right:8px;">${{uRange}}</span>
+                <strong>${{escapeHtml(r.name)}}</strong>
+                <span style="color:var(--text-secondary); margin-left:6px;">(${{escapeHtml(r.model)}})</span>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button class="btn-mini" onclick="moveRackUnit(${{idx}}, -1)">&uarr;</button>
+                <button class="btn-mini" onclick="moveRackUnit(${{idx}}, 1)">&darr;</button>
+                <button class="btn-mini" onclick="removeRackUnit(${{idx}})">&times;</button>
+              </div>
+            </div>
+          `;
+        }}).join('');
+
+        container.innerHTML = subTabsHtml + `
+          <div class="cap-grid">
+            <div class="cap-card">
+              <h3>19&quot; Rack Elevation (${{totalU}}U Used &mdash; Recommended: ${{recRack}})</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+                <button class="btn-mini" onclick="addRackUnit('24-Port Patch Panel', 'PATCH24', 'accessory', 1)">+ 1U Patch Panel</button>
+                <button class="btn-mini" onclick="addRackUnit('UniFi NVR (UNVR)', 'UNVR', 'nvr', 1)">+ 1U UNVR</button>
+                <button class="btn-mini" onclick="addRackUnit('SmartPower UPS 2U', 'UPS2U', 'power', 2)">+ 2U UPS</button>
+              </div>
+              <div class="rack-frame">
+                ${{rowsHtml || '<div style="color:var(--text-muted); padding:16px; text-align:center;">No rack-mounted devices yet. Add items above or connect a controller.</div>'}}
+              </div>
+            </div>
+          </div>
+        `;
+      }} else {{
+        const bom = computeBomSummary();
+        const rowsHtml = bom.items.map(b => `
+          <tr>
+            <td><strong>${{escapeHtml(b.model)}}</strong></td>
+            <td>${{escapeHtml(b.role.toUpperCase())}}</td>
+            <td>${{b.qty}}</td>
+            <td>${{b.portsTotal}}</td>
+            <td>${{b.poeBudgetW}} W</td>
+            <td>$${{b.unitPrice}}</td>
+            <td><strong>$${{b.qty * b.unitPrice}}</strong></td>
+          </tr>
+        `).join('');
+
+        container.innerHTML = subTabsHtml + `
+          <div class="cap-grid">
+            <div class="cap-card">
+              <h3>Port &amp; PoE Power Summary</h3>
+              <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; font-size:12px;">
+                <div style="background:var(--bg-primary); padding:10px; border-radius:8px; border:1px solid var(--border);">
+                  <div style="color:var(--text-secondary);">Switch / GW Ports</div>
+                  <div style="font-size:16px; font-weight:700; margin-top:2px;">${{bom.totalPortsUsed}} / ${{bom.totalPortsAvailable}} Used</div>
+                </div>
+                <div style="background:var(--bg-primary); padding:10px; border-radius:8px; border:1px solid var(--border);">
+                  <div style="color:var(--text-secondary);">PoE Draw vs. Budget</div>
+                  <div style="font-size:16px; font-weight:700; margin-top:2px; color:${{bom.totalPoeDrawW > bom.totalPoeBudgetW ? '#fca5a5' : '#10b981'}};">${{bom.totalPoeDrawW}} W / ${{bom.totalPoeBudgetW}} W</div>
+                </div>
+                <div style="background:var(--bg-primary); padding:10px; border-radius:8px; border:1px solid var(--border);">
+                  <div style="color:var(--text-secondary);">Estimated Hardware Total</div>
+                  <div style="font-size:16px; font-weight:700; margin-top:2px; color:#60a5fa;">$${{bom.totalCost.toLocaleString()}}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="sheet-card">
+            <div class="sheet-card-header">
+              <h3>Bill of Materials (BOM)</h3>
+              <button class="btn-mini" onclick="downloadSectionCsv('BOM_Budget')">&#x2B07; Export BOM CSV</button>
+            </div>
+            <div class="sheet-table-wrap">
+              <table class="sheet-table">
+                <thead><tr><th>Model</th><th>Role</th><th>Qty</th><th>Ports</th><th>PoE Budget</th><th>Est. Unit</th><th>Subtotal</th></tr></thead>
+                <tbody>${{rowsHtml || '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No devices in topology</td></tr>'}}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }}
     }}
 
     function toggleRightInspector(forceShow) {{
