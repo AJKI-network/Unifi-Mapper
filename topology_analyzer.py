@@ -10,6 +10,8 @@ import ipaddress
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from unifi_provisioner import _infer_device_capabilities
+
 
 VLAN_COLOR_PALETTE = [
     "#3b82f6",  # Blue (Default / Mgmt)
@@ -447,12 +449,14 @@ class TopologyAnalyzer:
                     "radio": vap.get("radio", ""),
                 })
 
+            hw_caps = _infer_device_capabilities(dev)
             norm_dev = {
                 "id": dev.get("_id", mac),
                 "mac": mac,
                 "name": dev.get("name") or dev.get("model") or mac,
                 "model": dev.get("model", "UniFi"),
                 "type": dev_type,
+                "hardware_limits": hw_caps,
                 "role": role,
                 "ip": dev.get("ip", "N/A"),
                 "version": dev.get("version", ""),

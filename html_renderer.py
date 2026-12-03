@@ -4156,8 +4156,22 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         </div>
       `;
 
+      const hwLim = dev.hardware_limits || {{}};
+      const hwMaxSpd = getDeviceMaxSpeedMbps(dev);
+      const hwLimitsHtml = `
+        <div class="inspector-section" style="background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.35); border-radius:8px; padding:10px;">
+          <h3 style="color:#93c5fd; margin-bottom:6px;">Hardware Limits &amp; Port Restrictions</h3>
+          <div style="font-size:11.5px; color:var(--text-secondary); line-height:1.55;">
+            <div><strong>Max Port Speed:</strong> ${{formatLinkSpeed(hwMaxSpd)}} &bull; <strong>Ports:</strong> ${{hwLim.ports || dev.ports.length}}</div>
+            <div><strong>PoE Output:</strong> ${{hwLim.poe ? `Yes (${{hwLim.poe_budget_w || '?'}}W)` : 'No'}} &bull; <strong>SFP+:</strong> ${{hwLim.sfp_plus ? 'Yes' : 'No'}}</div>
+            ${{hwLim.ids_ips_mbps ? `<div><strong>IDS/IPS Max Throughput:</strong> ${{formatLinkSpeed(hwLim.ids_ips_mbps)}}</div>` : ''}}
+          </div>
+        </div>
+      `;
+
       body.innerHTML = `
         ${{wanInspectorHtml}}
+        ${{hwLimitsHtml}}
         ${{thirdPartyHtml}}
         <div class="inspector-section">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -5166,11 +5180,18 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         version: 'Planned',
         online: true,
         planned: true,
+        hardware_limits: {{
+          ports: portCount,
+          max_speed_mbps: devMaxSpeed,
+          poe: doesDeviceProvidePoe({{ model: model, ports: [] }}),
+          sfp_plus: devMaxSpeed >= 10000,
+        }},
         uplink: parentMac ? {{
           uplink_mac: parentMac,
           uplink_remote_port: parentPortIdx,
           port_idx: portCount,
-          speed: 10000,
+          speed: uplinkSpeed,
+          media: uplinkMedia,
           type: 'wire'
         }} : {{}},
         ports: ports,
@@ -5943,36 +5964,48 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         <div class="topo-planner-card">
           <div class="topo-planner-toolbar">
             <div class="palette-group">
-              <span style="font-size:11px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; margin-right:4px;">Drop Hardware on Canvas:</span>
+              <span style="font-size:11px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; margin-right:4px;">Drop Hardware:</span>
               <button class="palette-btn" style="border-color:#10b981;" onclick="quickDropPlannedIsp()">
-                <span style="color:#10b981;">&#x1F310;</span> + ISP / WAN Link (${{wan.isps.length}}/${{wan.max_supported_isps}} Max)
+                <span style="color:#10b981;">&#x1F310;</span> + ISP (${{wan.isps.length}}/${{wan.max_supported_isps}})
               </button>
-              <button class="palette-btn" onclick="quickDropPlannedDevice('gateway', 'UDM-Pro-Max', 8)">
-                <span style="color:#8b5cf6;">&#x25A0;</span> + Gateway (UDM)
-              </button>
-              <button class="palette-btn" onclick="quickDropPlannedDevice('switch', 'USW-Pro-24-PoE', 24)">
-                <span style="color:#3b82f6;">&#x25A0;</span> + 24p PoE Switch
-              </button>
-              <button class="palette-btn" onclick="quickDropPlannedDevice('switch', 'USW-Enterprise-8', 8)">
-                <span style="color:#3b82f6;">&#x25A0;</span> + 8p 2.5G Switch
-              </button>
-              <button class="palette-btn" onclick="quickDropPlannedDevice('ap', 'U7-Pro-WiFi7', 1)">
-                <span style="color:#10b981;">&#x25CF;</span> + WiFi 7 AP
-              </button>
+              <span style="display:inline-flex; gap:3px; align-items:center;">
+                <select id="drop-gw-model" style="background:var(--bg-primary); color:var(--text-primary); border:1px solid #8b5cf6; border-radius:5px; padding:4px 6px; font-size:11px;">
+                  ${{buildCatalogOptionsHtml('gateway')}}
+                </select>
+                <button class="palette-btn" style="border-color:#8b5cf6;" onclick="quickDropCatalogHardware('drop-gw-model')">+ Router</button>
+              </span>
+              <span style="display:inline-flex; gap:3px; align-items:center;">
+                <select id="drop-sw-model" style="background:var(--bg-primary); color:var(--text-primary); border:1px solid #3b82f6; border-radius:5px; padding:4px 6px; font-size:11px;">
+                  ${{buildCatalogOptionsHtml('switch')}}
+                </select>
+                <button class="palette-btn" style="border-color:#3b82f6;" onclick="quickDropCatalogHardware('drop-sw-model')">+ Switch</button>
+              </span>
+              <span style="display:inline-flex; gap:3px; align-items:center;">
+                <select id="drop-ap-model" style="background:var(--bg-primary); color:var(--text-primary); border:1px solid #10b981; border-radius:5px; padding:4px 6px; font-size:11px;">
+                  ${{buildCatalogOptionsHtml('ap')}}
+                </select>
+                <button class="palette-btn" style="border-color:#10b981;" onclick="quickDropCatalogHardware('drop-ap-model')">+ AP</button>
+              </span>
+              <span style="display:inline-flex; gap:3px; align-items:center;">
+                <select id="drop-misc-model" style="background:var(--bg-primary); color:var(--text-primary); border:1px solid #f59e0b; border-radius:5px; padding:4px 6px; font-size:11px;">
+                  ${{buildCatalogOptionsHtml('misc')}}
+                </select>
+                <button class="palette-btn" style="border-color:#f59e0b;" onclick="quickDropCatalogHardware('drop-misc-model')">+ Misc</button>
+              </span>
               <button class="palette-btn" onclick="quickDropPlannedClient()">
-                <span style="color:#fbbf24;">&#x25C6;</span> + Pre-Addressed Host
+                <span style="color:#fbbf24;">&#x25C6;</span> + Host
               </button>
               <button class="palette-btn" onclick="quickDropPlannedVmOrK8s('hypervisor')">
-                <span style="color:#f59e0b;">&#x25A3;</span> + Hypervisor (Proxmox/ESXi)
+                <span style="color:#f59e0b;">&#x25A3;</span> + Hypervisor
               </button>
               <button class="palette-btn" onclick="quickDropPlannedVmOrK8s('vm')">
-                <span style="color:#a855f7;">&#x25C8;</span> + VM Guest
+                <span style="color:#a855f7;">&#x25C8;</span> + VM
               </button>
               <button class="palette-btn" onclick="quickDropPlannedVmOrK8s('k8s_control_plane')">
-                <span style="color:#3b82f6;">&#x2638;</span> + K8s Control Plane
+                <span style="color:#3b82f6;">&#x2638;</span> + K8s CP
               </button>
               <button class="palette-btn" onclick="quickDropPlannedVmOrK8s('k8s_worker')">
-                <span style="color:#06b6d4;">&#x2638;</span> + K8s Worker Node
+                <span style="color:#06b6d4;">&#x2638;</span> + K8s Worker
               </button>
             </div>
             <div class="palette-group">
@@ -6645,6 +6678,39 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       return `${{prefix}}.200`;
     }}
 
+    function buildCatalogOptionsHtml(cat) {{
+      return Object.entries(UNIFI_MODEL_CATALOG)
+        .filter(([, spec]) => spec.cat === cat)
+        .map(([key, spec]) => `<option value="${{key}}">${{escapeHtml(spec.label || key)}}</option>`)
+        .join('');
+    }}
+
+    function quickDropCatalogHardware(selectId) {{
+      const sel = document.getElementById(selectId);
+      const key = sel ? sel.value : '';
+      const spec = UNIFI_MODEL_CATALOG[key];
+      if (!spec) return;
+      const role = spec.role === 'gateway' || spec.role === 'ap' ? spec.role : 'switch';
+      quickDropPlannedDevice(role, key, spec.ports || 1);
+    }}
+
+    function doesDeviceProvidePoe(dev) {{
+      if (!dev) return false;
+      if (dev.hardware_limits && dev.hardware_limits.poe) return true;
+      const m = (dev.model || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const spec = UNIFI_MODEL_CATALOG[m];
+      if (spec && spec.poeBudget > 0) return true;
+      return (dev.ports || []).some(p => p.poe_enable);
+    }}
+
+    function deviceRequiresPoe(role, model) {{
+      if (role === 'ap') return true;
+      const m = (model || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const spec = UNIFI_MODEL_CATALOG[m];
+      if (spec && (spec.poeDraw || 0) > 0) return true;
+      return ['USWFLEX', 'USWFLEXMINI', 'USWFLEXMINI25G', 'USWULTRA', 'UCKG2P', 'ULTEPRO'].includes(m);
+    }}
+
     function quickDropPlannedDevice(role, model, portCount) {{
       const defaultVlan = selectedVlanId !== null ? selectedVlanId : (TOPOLOGY.vlans[0] ? TOPOLOGY.vlans[0].vlan_id : 1);
       const countSameRole = TOPOLOGY.devices.filter(d => d.role === role).length + 1;
@@ -6653,11 +6719,34 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       const mac = `f4:92:bf:99:${{Math.floor(10 + Math.random() * 89)}}:${{Math.floor(10 + Math.random() * 89)}}`;
       const allVlanIds = TOPOLOGY.vlans.map(v => v.vlan_id);
 
-      // Default uplink to first gateway or switch
-      const parentDev = TOPOLOGY.devices.find(d => d.role === 'gateway') || TOPOLOGY.devices[0];
+      // Prioritize PoE-providing switches/devices for PoE-powered hardware (APs, Flex switches, etc.)
+      const needsPoe = deviceRequiresPoe(role, model);
+      let parentDev = null;
+      if (role !== 'gateway') {{
+        if (needsPoe) {{
+          parentDev =
+            TOPOLOGY.devices.find(d => d.role === 'switch' && doesDeviceProvidePoe(d)) ||
+            TOPOLOGY.devices.find(d => d.role !== 'ap' && doesDeviceProvidePoe(d)) ||
+            TOPOLOGY.devices.find(d => d.role === 'switch') ||
+            TOPOLOGY.devices.find(d => d.role === 'gateway') ||
+            TOPOLOGY.devices[0];
+        }} else {{
+          parentDev =
+            TOPOLOGY.devices.find(d => d.role === 'gateway') ||
+            TOPOLOGY.devices.find(d => d.role === 'switch') ||
+            TOPOLOGY.devices[0];
+        }}
+      }}
       const parentMac = (role !== 'gateway' && parentDev) ? parentDev.mac : '';
       const parentPortIdx = parentDev ? Math.min(parentDev.ports.length, countSameRole + 2) : 1;
+      const devMaxSpeed = getDeviceMaxSpeedMbps({{ role: role, model: model, ports: [] }});
+      const parentMaxSpeed = parentDev ? getDeviceMaxSpeedMbps(parentDev) : devMaxSpeed;
+      const uplinkSpeed = Math.min(devMaxSpeed, parentMaxSpeed);
+      const uplinkMedia = uplinkSpeed >= 10000
+        ? 'SFP+ DAC Twinax (10G)'
+        : (uplinkSpeed >= 2500 ? 'Cat6A RJ45 (2.5GBASE-T)' : 'Cat6 RJ45 Copper (1000BASE-T)');
 
+      const devProvidesPoe = doesDeviceProvidePoe({{ model: model, ports: [] }});
       const ports = [];
       for (let i = 1; i <= portCount; i++) {{
         const isUp = (i === portCount && !!parentMac);
@@ -6666,8 +6755,10 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           name: isUp ? `Port ${{i}} - Planned Uplink` : `Port ${{i}}`,
           enabled: true,
           up: isUp,
-          speed: isUp ? 10000 : 1000,
-          poe_enable: role !== 'gateway',
+          speed: isUp ? uplinkSpeed : (devMaxSpeed >= 2500 && portCount <= 10 ? 2500 : 1000),
+          max_speed: isUp ? devMaxSpeed : (devMaxSpeed >= 2500 && portCount <= 10 ? 2500 : 1000),
+          media: isUp ? uplinkMedia : 'Cat6 RJ45 Copper (1000BASE-T)',
+          poe_enable: devProvidesPoe,
           poe_power: 0,
           stp_state: 'forwarding',
           mode: 'trunk_all',
@@ -6692,11 +6783,18 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
         version: 'Planned',
         online: true,
         planned: true,
+        hardware_limits: {{
+          ports: portCount,
+          max_speed_mbps: devMaxSpeed,
+          poe: doesDeviceProvidePoe({{ model: model, ports: [] }}),
+          sfp_plus: devMaxSpeed >= 10000,
+        }},
         uplink: parentMac ? {{
           uplink_mac: parentMac,
           uplink_remote_port: parentPortIdx,
           port_idx: portCount,
-          speed: 10000,
+          speed: uplinkSpeed,
+          media: uplinkMedia,
           type: 'wire'
         }} : {{}},
         ports: ports,
@@ -6987,6 +7085,41 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       renderAll();
     }}
 
+    function getDeviceMaxSpeedMbps(dev) {{
+      if (!dev) return 10000;
+      if (dev.hardware_limits && dev.hardware_limits.max_speed_mbps) return dev.hardware_limits.max_speed_mbps;
+      const m = (dev.model || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const spec = UNIFI_MODEL_CATALOG[m];
+      if (spec && spec.maxSpeed) return spec.maxSpeed;
+      if (dev.role === 'ap' || m.startsWith('U6') || m.startsWith('U7') || m.startsWith('UAP')) {{
+        if (m.includes('U6ENT') || m.includes('U7')) return 2500;
+        return 1000;
+      }}
+      if (m.includes('UCGULTRA') || m.includes('UCGMAX') || m.includes('UXGMAX')) return 2500;
+      if (m.includes('UX') && !m.includes('UXGPRO')) return 1000;
+      if (spec) {{
+        if (spec.ports >= 24 || m.includes('PRO') || m.includes('FIBER') || m.includes('SE')) return 10000;
+        if (m.includes('MAX') || m.includes('2500') || m.includes('ENTERPRISE')) return 10000;
+      }}
+      if (m.includes('LITE') || m.includes('FLEXMINI') || m.includes('US8P60')) return 1000;
+      const portMax = Math.max(0, ...(dev.ports || []).map(p => Number(p.max_speed || p.speed || 0)));
+      return portMax || 10000;
+    }}
+
+    function validateHardwareLink(parentDev, childDev) {{
+      if (!parentDev || !childDev) return null;
+      if (parentDev.role === 'ap' && childDev.role !== 'ap') {{
+        return `Incompatible hardware: ${{childDev.name}} (${{childDev.role}}) cannot uplink through an AP (${{parentDev.name}}).`;
+      }}
+      if (childDev.role === 'gateway' && parentDev.role !== 'gateway') {{
+        return `Incompatible hardware: Gateway (${{childDev.name}}) cannot be placed downstream of a ${{parentDev.role}} (${{parentDev.name}}).`;
+      }}
+      if ((parentDev.ports || []).length === 0) {{
+        return `Incompatible hardware: ${{parentDev.name}} has no available switch/LAN ports.`;
+      }}
+      return null;
+    }}
+
     function connectNodesInTopologyPlanner(sourceId, targetId) {{
       if (sourceId === targetId) return;
       const srcDev = TOPOLOGY.devices.find(d => d.mac === sourceId);
@@ -6994,16 +7127,26 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       const srcCl = TOPOLOGY.clients.find(c => c.id === sourceId);
       const dstCl = TOPOLOGY.clients.find(c => c.id === targetId);
 
-      // Case 1: Device -> Device uplink
+      // Case 1: Device -> Device uplink (enforce hardware role & speed limits)
       if (srcDev && dstDev) {{
-        const srcPort = srcDev.ports[Math.min(srcDev.ports.length - 1, 0)] ? srcDev.ports[0].port_idx : 1;
+        const err = validateHardwareLink(srcDev, dstDev);
+        if (err) {{
+          alert(err);
+          plannerCableMode = false;
+          plannerCableSource = null;
+          renderPlanningStudio();
+          return;
+        }}
+        const srcPort = srcDev.ports[0] ? srcDev.ports[0].port_idx : 1;
         const dstPort = dstDev.ports.length ? dstDev.ports[dstDev.ports.length - 1].port_idx : 1;
+        const capSpeed = Math.min(getDeviceMaxSpeedMbps(srcDev), getDeviceMaxSpeedMbps(dstDev));
+        const isMesh = srcDev.role === 'ap' && dstDev.role === 'ap';
         dstDev.uplink = {{
           uplink_mac: srcDev.mac,
           uplink_remote_port: srcPort,
           port_idx: dstPort,
-          speed: 10000,
-          type: 'wire'
+          speed: isMesh ? Math.min(capSpeed, 1200) : capSpeed,
+          type: isMesh ? 'wireless' : 'wire'
         }};
       }} else if (srcDev && dstCl) {{
         // Case 2: Switch/AP -> Client/Hypervisor
@@ -7664,6 +7807,29 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       }};
     }}
 
+    function buildMediumOptionsHtml(currentVal, maxSpeedMbps = 40000) {{
+      const presets = [
+        {{ val: 'Cat6 RJ45 Copper (1000BASE-T)', minSpd: 100 }},
+        {{ val: 'Cat6A RJ45 (2.5GBASE-T)', minSpd: 2500 }},
+        {{ val: '1G SFP Fiber (1000BASE-SX/LX)', minSpd: 1000 }},
+        {{ val: 'SFP+ Single-Mode Fiber (10G)', minSpd: 10000 }},
+        {{ val: 'SFP+ Multimode OM3/OM4 Fiber (10G)', minSpd: 10000 }},
+        {{ val: 'SFP+ DAC Twinax (10G)', minSpd: 10000 }},
+        {{ val: 'SFP28 Fiber (25G)', minSpd: 25000 }},
+        {{ val: 'QSFP+ Fiber (40G)', minSpd: 40000 }},
+        {{ val: 'Cat5e RJ45 (100BASE-TX)', minSpd: 100 }},
+        {{ val: 'WiFi Wireless Mesh (AirLink)', minSpd: 100 }},
+        {{ val: 'VirtIO vSwitch Bridge (vmbr0)', minSpd: 100 }},
+      ];
+      const hasCurr = presets.some(p => p.val === currentVal);
+      const opts = hasCurr ? presets : [{{ val: currentVal, minSpd: 100 }}, ...presets];
+      return opts.map(p => {{
+        const disabled = p.minSpd > maxSpeedMbps ? 'disabled' : '';
+        const sel = p.val === currentVal ? 'selected' : '';
+        return `<option value="${{escapeHtml(p.val)}}" ${{sel}} ${{disabled}}>${{escapeHtml(p.val)}}</option>`;
+      }}).join('');
+    }}
+
     function renderPlannerSideEditor() {{
       const panel = document.getElementById('planner-side-editor');
       if (!panel) return;
@@ -7721,8 +7887,10 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           `<option value="${{d.mac}}" ${{d.mac === parentMac ? 'selected' : ''}}>${{escapeHtml(d.name)}}</option>`
         ).join('');
 
-        const upSpeed = (dev.uplink && dev.uplink.speed) || 10000;
-        const upMedia = (dev.uplink && dev.uplink.media) || 'SFP+ DAC Twinax (10G)';
+        const parentDevObj = TOPOLOGY.devices.find(d => d.mac === parentMac);
+        const hwMaxSpeed = Math.min(getDeviceMaxSpeedMbps(dev), parentDevObj ? getDeviceMaxSpeedMbps(parentDevObj) : 40000);
+        const upSpeed = (dev.uplink && dev.uplink.speed) || hwMaxSpeed;
+        const upMedia = (dev.uplink && dev.uplink.media) || (upSpeed >= 10000 ? 'SFP+ DAC Twinax (10G)' : (upSpeed >= 2500 ? 'Cat6A RJ45 (2.5GBASE-T)' : 'Cat6 RJ45 Copper (1000BASE-T)'));
         const upTp = (dev.uplink && dev.uplink.throughput_mbps !== undefined) ? dev.uplink.throughput_mbps : 450;
 
         panel.innerHTML = `
@@ -7754,21 +7922,22 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
           </div>
           ${{parentMac ? `
           <div class="planner-input-group">
-            <label>Uplink Speed, Medium &amp; Throughput (Mbps)</label>
+            <label>Uplink Speed, Medium &amp; Throughput (HW Limit: ${{formatLinkSpeed(hwMaxSpeed)}})</label>
             <div style="display:flex; gap:4px; margin-bottom:4px;">
               <select style="flex:1;" onchange="updateDeviceUplinkLinkProps('${{dev.mac}}', 'speed', parseInt(this.value, 10))">
                 <option value="100" ${{upSpeed === 100 ? 'selected' : ''}}>100 Mbps (FastE)</option>
-                <option value="1000" ${{upSpeed === 1000 ? 'selected' : ''}}>1 Gbps (GbE)</option>
-                <option value="2500" ${{upSpeed === 2500 ? 'selected' : ''}}>2.5 Gbps (2.5GbE)</option>
-                <option value="10000" ${{upSpeed === 10000 ? 'selected' : ''}}>10 Gbps (SFP+)</option>
-                <option value="25000" ${{upSpeed === 25000 ? 'selected' : ''}}>25 Gbps (SFP28)</option>
-                <option value="40000" ${{upSpeed === 40000 ? 'selected' : ''}}>40 Gbps (QSFP+)</option>
+                <option value="1000" ${{upSpeed === 1000 ? 'selected' : ''}} ${{1000 > hwMaxSpeed ? 'disabled' : ''}}>1 Gbps (GbE)</option>
+                <option value="2500" ${{upSpeed === 2500 ? 'selected' : ''}} ${{2500 > hwMaxSpeed ? 'disabled' : ''}}>2.5 Gbps (2.5GbE)</option>
+                <option value="10000" ${{upSpeed === 10000 ? 'selected' : ''}} ${{10000 > hwMaxSpeed ? 'disabled' : ''}}>10 Gbps (SFP+)</option>
+                <option value="25000" ${{upSpeed === 25000 ? 'selected' : ''}} ${{25000 > hwMaxSpeed ? 'disabled' : ''}}>25 Gbps (SFP28)</option>
+                <option value="40000" ${{upSpeed === 40000 ? 'selected' : ''}} ${{40000 > hwMaxSpeed ? 'disabled' : ''}}>40 Gbps (QSFP+)</option>
               </select>
               <input type="number" style="width:72px;" value="${{Math.round(upTp)}}" title="Throughput Mbps"
                      onchange="updateDeviceUplinkLinkProps('${{dev.mac}}', 'throughput_mbps', parseFloat(this.value || '0'))" />
             </div>
-            <input type="text" value="${{upMedia}}" placeholder="Physical Medium"
-                   onchange="updateDeviceUplinkLinkProps('${{dev.mac}}', 'media', this.value)" />
+            <select onchange="updateDeviceUplinkLinkProps('${{dev.mac}}', 'media', this.value)">
+              ${{buildMediumOptionsHtml(upMedia, hwMaxSpeed)}}
+            </select>
           </div>` : ''}}
           <div class="planner-input-group">
             <label>Bulk Pre-VLAN All Ports on Device</label>
@@ -7842,8 +8011,9 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
               <input type="number" style="width:68px;" value="${{Math.round(clTp)}}" title="Throughput Mbps"
                      onchange="updateClientLinkSpeedOrMedium('${{cl.id}}', 'throughput_mbps', parseFloat(this.value || '0'))" />
             </div>
-            <input type="text" value="${{clMed}}" placeholder="Link Medium (e.g. SFP+ DAC, Cat6A, VirtIO)"
-                   onchange="updateClientLinkSpeedOrMedium('${{cl.id}}', 'medium', this.value)" />
+            <select onchange="updateClientLinkSpeedOrMedium('${{cl.id}}', 'medium', this.value)">
+              ${{buildMediumOptionsHtml(clMed, 40000)}}
+            </select>
           </div>
           ${{!isHyp ? `
           <div class="planner-input-group">
@@ -8067,8 +8237,15 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
     function updateDeviceUplinkLinkProps(mac, field, val) {{
       const dev = TOPOLOGY.devices.find(d => d.mac === mac);
       if (!dev || !dev.uplink) return;
-      dev.uplink[field] = val;
       const parentDev = TOPOLOGY.devices.find(d => d.mac === (dev.uplink.uplink_mac || '').toLowerCase());
+      if (field === 'speed') {{
+        const hwMax = Math.min(getDeviceMaxSpeedMbps(dev), parentDev ? getDeviceMaxSpeedMbps(parentDev) : 40000);
+        if (val > hwMax) {{
+          alert(`Speed ${{val}} Mbps exceeds built-in hardware limit (${{hwMax}} Mbps). Clamping to ${{hwMax}} Mbps.`);
+          val = hwMax;
+        }}
+      }}
+      dev.uplink[field] = val;
       const parentPort = parentDev ? parentDev.ports.find(p => p.port_idx === dev.uplink.uplink_remote_port) : null;
       const localPort = dev.ports.find(p => p.port_idx === dev.uplink.port_idx);
       if (field === 'speed') {{
@@ -8181,12 +8358,21 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
       if (!parentMac) {{
         dev.uplink = {{}};
       }} else {{
+        const parentDev = TOPOLOGY.devices.find(d => d.mac === parentMac.toLowerCase());
+        const err = validateHardwareLink(parentDev, dev);
+        if (err) {{
+          alert(err);
+          renderAll();
+          return;
+        }}
+        const capSpeed = Math.min(getDeviceMaxSpeedMbps(dev), parentDev ? getDeviceMaxSpeedMbps(parentDev) : 10000);
+        const isMesh = parentDev && parentDev.role === 'ap' && dev.role === 'ap';
         dev.uplink = {{
           uplink_mac: parentMac,
           uplink_remote_port: 1,
           port_idx: dev.ports.length || 1,
-          speed: 10000,
-          type: 'wire'
+          speed: isMesh ? Math.min(capSpeed, 1200) : capSpeed,
+          type: isMesh ? 'wireless' : 'wire'
         }};
       }}
       renderAll();
@@ -8822,26 +9008,79 @@ def render_html_map(topology: Dict[str, Any], output_path: str) -> None:
 
     /* UniFi Design Center: Floorplan & WiFi/Camera Coverage, Rack Elevation, and BOM */
     const UNIFI_MODEL_CATALOG = {{
-      UDMPRO: {{ role: 'gateway', u: 1, ports: 11, poeBudget: 0, price: 379 }},
-      UDMPROMAX: {{ role: 'gateway', u: 1, ports: 11, poeBudget: 0, price: 599 }},
-      UDMSE: {{ role: 'gateway', u: 1, ports: 11, poeBudget: 180, price: 499 }},
-      UCGULTRA: {{ role: 'gateway', u: 0, ports: 5, poeBudget: 0, price: 129 }},
-      UCGMAX: {{ role: 'gateway', u: 0, ports: 5, poeBudget: 0, price: 199 }},
-      UCGFIBER: {{ role: 'gateway', u: 0, ports: 7, poeBudget: 30, price: 279 }},
-      UX: {{ role: 'gateway', u: 0, ports: 2, poeBudget: 0, price: 149 }},
-      USL24P: {{ role: 'switch', u: 1, ports: 26, poeBudget: 400, price: 699 }},
-      USL48P: {{ role: 'switch', u: 1, ports: 52, poeBudget: 600, price: 1099 }},
-      USL8LP: {{ role: 'switch', u: 0, ports: 10, poeBudget: 120, price: 479 }},
-      USW24P: {{ role: 'switch', u: 1, ports: 26, poeBudget: 95, price: 379 }},
-      USW16P: {{ role: 'switch', u: 1, ports: 18, poeBudget: 42, price: 299 }},
-      US8P60: {{ role: 'switch', u: 0, ports: 8, poeBudget: 42, price: 109 }},
-      U6PRO: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 13, price: 159 }},
-      U6ENT: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 22, price: 279 }},
-      U7PRO: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 21, price: 189 }},
-      U6LITE: {{ role: 'ap', u: 0, ports: 1, poeBudget: 0, poeDraw: 12, price: 99 }},
-      UNVR: {{ role: 'nvr', u: 1, ports: 2, poeBudget: 0, price: 299 }},
-      PATCH24: {{ role: 'accessory', u: 1, ports: 24, poeBudget: 0, price: 29 }},
-      UPS2U: {{ role: 'power', u: 2, ports: 0, poeBudget: 0, price: 399 }},
+      // Routers / Gateways
+      UDMPRO: {{ cat: 'gateway', label: 'UDM-Pro (10G SFP+)', role: 'gateway', u: 1, ports: 11, maxSpeed: 10000, poeBudget: 0, price: 379 }},
+      UDMPROMAX: {{ cat: 'gateway', label: 'UDM-Pro-Max (10G SFP+)', role: 'gateway', u: 1, ports: 11, maxSpeed: 10000, poeBudget: 0, price: 599 }},
+      UDMSE: {{ cat: 'gateway', label: 'UDM-SE (10G SFP+ / PoE)', role: 'gateway', u: 1, ports: 11, maxSpeed: 10000, poeBudget: 180, price: 499 }},
+      UDM: {{ cat: 'gateway', label: 'UDM (Base)', role: 'gateway', u: 0, ports: 5, maxSpeed: 1000, poeBudget: 0, price: 299 }},
+      UDR: {{ cat: 'gateway', label: 'UniFi Dream Router (UDR)', role: 'gateway', u: 0, ports: 5, maxSpeed: 1000, poeBudget: 32, price: 199 }},
+      UDW: {{ cat: 'gateway', label: 'UniFi Dream Wall (UDW)', role: 'gateway', u: 0, ports: 18, maxSpeed: 10000, poeBudget: 420, price: 999 }},
+      UCGULTRA: {{ cat: 'gateway', label: 'UCG-Ultra (2.5G WAN / 1G LAN)', role: 'gateway', u: 0, ports: 5, maxSpeed: 2500, poeBudget: 0, price: 129 }},
+      UCGMAX: {{ cat: 'gateway', label: 'UCG-Max (2.5G)', role: 'gateway', u: 0, ports: 5, maxSpeed: 2500, poeBudget: 0, price: 199 }},
+      UCGFIBER: {{ cat: 'gateway', label: 'UCG-Fiber (10G SFP+ / 2.5G)', role: 'gateway', u: 0, ports: 7, maxSpeed: 10000, poeBudget: 30, price: 279 }},
+      UX: {{ cat: 'gateway', label: 'UniFi Express (UX)', role: 'gateway', u: 0, ports: 2, maxSpeed: 1000, poeBudget: 0, price: 149 }},
+      UXGPRO: {{ cat: 'gateway', label: 'UXG-Pro (10G SFP+)', role: 'gateway', u: 1, ports: 4, maxSpeed: 10000, poeBudget: 0, price: 499 }},
+      UXGMAX: {{ cat: 'gateway', label: 'UXG-Max (2.5G)', role: 'gateway', u: 0, ports: 5, maxSpeed: 2500, poeBudget: 0, price: 199 }},
+      UXGLITE: {{ cat: 'gateway', label: 'UXG-Lite (1G)', role: 'gateway', u: 0, ports: 2, maxSpeed: 1000, poeBudget: 0, price: 129 }},
+      UXGENT: {{ cat: 'gateway', label: 'UXG-Enterprise (25G SFP28)', role: 'gateway', u: 1, ports: 4, maxSpeed: 25000, poeBudget: 0, price: 1999 }},
+      EFG: {{ cat: 'gateway', label: 'Enterprise Fortress Gateway (25G)', role: 'gateway', u: 1, ports: 6, maxSpeed: 25000, poeBudget: 0, price: 1999 }},
+      USG: {{ cat: 'gateway', label: 'USG-3P (Legacy 1G)', role: 'gateway', u: 0, ports: 3, maxSpeed: 1000, poeBudget: 0, price: 139 }},
+      USGPRO4: {{ cat: 'gateway', label: 'USG-Pro-4 (Legacy 1G)', role: 'gateway', u: 1, ports: 4, maxSpeed: 1000, poeBudget: 0, price: 344 }},
+      // Switches
+      USWFLEXMINI: {{ cat: 'switch', label: 'USW-Flex-Mini (5p 1G)', role: 'switch', u: 0, ports: 5, maxSpeed: 1000, poeBudget: 0, price: 29 }},
+      USWFLEXMINI25G: {{ cat: 'switch', label: 'USW-Flex-Mini-2.5G (5p 2.5G)', role: 'switch', u: 0, ports: 5, maxSpeed: 2500, poeBudget: 0, price: 49 }},
+      USWFLEX: {{ cat: 'switch', label: 'USW-Flex (5p 1G PoE)', role: 'switch', u: 0, ports: 5, maxSpeed: 1000, poeBudget: 46, price: 99 }},
+      USWFLEX25G8P: {{ cat: 'switch', label: 'USW-Flex-2.5G-8-PoE (9p 2.5G/10G)', role: 'switch', u: 0, ports: 9, maxSpeed: 10000, poeBudget: 196, price: 199 }},
+      USWULTRA: {{ cat: 'switch', label: 'USW-Ultra (8p 1G PoE)', role: 'switch', u: 0, ports: 8, maxSpeed: 1000, poeBudget: 202, price: 129 }},
+      USWLITE8P: {{ cat: 'switch', label: 'USW-Lite-8-PoE (8p 1G)', role: 'switch', u: 0, ports: 8, maxSpeed: 1000, poeBudget: 52, price: 109 }},
+      USWLITE16P: {{ cat: 'switch', label: 'USW-Lite-16-PoE (16p 1G)', role: 'switch', u: 0, ports: 16, maxSpeed: 1000, poeBudget: 45, price: 199 }},
+      US8P60: {{ cat: 'switch', label: 'US-8-60W (8p 1G PoE)', role: 'switch', u: 0, ports: 8, maxSpeed: 1000, poeBudget: 42, price: 109 }},
+      USW16P: {{ cat: 'switch', label: 'USW-16-PoE (18p 1G)', role: 'switch', u: 1, ports: 18, maxSpeed: 1000, poeBudget: 42, price: 299 }},
+      USW24: {{ cat: 'switch', label: 'USW-24 (26p 1G)', role: 'switch', u: 1, ports: 26, maxSpeed: 1000, poeBudget: 0, price: 225 }},
+      USW24P: {{ cat: 'switch', label: 'USW-24-PoE (26p 1G)', role: 'switch', u: 1, ports: 26, maxSpeed: 1000, poeBudget: 95, price: 379 }},
+      USW48: {{ cat: 'switch', label: 'USW-48 (52p 1G)', role: 'switch', u: 1, ports: 52, maxSpeed: 1000, poeBudget: 0, price: 499 }},
+      USW48P: {{ cat: 'switch', label: 'USW-48-PoE (52p 1G)', role: 'switch', u: 1, ports: 52, maxSpeed: 1000, poeBudget: 195, price: 589 }},
+      USWPRO8P: {{ cat: 'switch', label: 'USW-Pro-8-PoE (10p 1G/10G)', role: 'switch', u: 0, ports: 10, maxSpeed: 10000, poeBudget: 120, price: 349 }},
+      USWPRO24: {{ cat: 'switch', label: 'USW-Pro-24 (26p 1G/10G)', role: 'switch', u: 1, ports: 26, maxSpeed: 10000, poeBudget: 0, price: 399 }},
+      USL24P: {{ cat: 'switch', label: 'USW-Pro-24-PoE (26p 1G/10G)', role: 'switch', u: 1, ports: 26, maxSpeed: 10000, poeBudget: 400, price: 699 }},
+      USL48P: {{ cat: 'switch', label: 'USW-Pro-48-PoE (52p 1G/10G)', role: 'switch', u: 1, ports: 52, maxSpeed: 10000, poeBudget: 600, price: 1099 }},
+      USWPROMAX16: {{ cat: 'switch', label: 'USW-Pro-Max-16 (18p 2.5G/10G)', role: 'switch', u: 1, ports: 18, maxSpeed: 10000, poeBudget: 0, price: 279 }},
+      USWPROMAX16P: {{ cat: 'switch', label: 'USW-Pro-Max-16-PoE (18p 2.5G/10G)', role: 'switch', u: 1, ports: 18, maxSpeed: 10000, poeBudget: 180, price: 399 }},
+      USWPROMAX24: {{ cat: 'switch', label: 'USW-Pro-Max-24 (26p 2.5G/10G)', role: 'switch', u: 1, ports: 26, maxSpeed: 10000, poeBudget: 0, price: 449 }},
+      USWPROMAX24P: {{ cat: 'switch', label: 'USW-Pro-Max-24-PoE (26p 2.5G/10G)', role: 'switch', u: 1, ports: 26, maxSpeed: 10000, poeBudget: 400, price: 799 }},
+      USWPROMAX48P: {{ cat: 'switch', label: 'USW-Pro-Max-48-PoE (52p 2.5G/10G)', role: 'switch', u: 1, ports: 52, maxSpeed: 10000, poeBudget: 720, price: 1299 }},
+      USL8LP: {{ cat: 'switch', label: 'USW-Enterprise-8-PoE (10p 2.5G/10G)', role: 'switch', u: 0, ports: 10, maxSpeed: 10000, poeBudget: 120, price: 479 }},
+      USWENT24P: {{ cat: 'switch', label: 'USW-Enterprise-24-PoE (26p 2.5G/10G)', role: 'switch', u: 1, ports: 26, maxSpeed: 10000, poeBudget: 400, price: 799 }},
+      USWENT48P: {{ cat: 'switch', label: 'USW-Enterprise-48-PoE (52p 2.5G/25G)', role: 'switch', u: 1, ports: 52, maxSpeed: 25000, poeBudget: 720, price: 1599 }},
+      USWAGG: {{ cat: 'switch', label: 'USW-Aggregation (8p 10G SFP+)', role: 'switch', u: 1, ports: 8, maxSpeed: 10000, poeBudget: 0, price: 269 }},
+      USWPROAGG: {{ cat: 'switch', label: 'USW-Pro-Aggregation (32p 10G/25G)', role: 'switch', u: 1, ports: 32, maxSpeed: 25000, poeBudget: 0, price: 899 }},
+      USWENTXG24: {{ cat: 'switch', label: 'USW-EnterpriseXG-24 (26p 10G/25G)', role: 'switch', u: 1, ports: 26, maxSpeed: 25000, poeBudget: 0, price: 1299 }},
+      // Access Points
+      U7PRO: {{ cat: 'ap', label: 'U7-Pro (WiFi 7 / 2.5G)', role: 'ap', u: 0, ports: 1, maxSpeed: 2500, poeBudget: 0, poeDraw: 21, price: 189 }},
+      U7PROMAX: {{ cat: 'ap', label: 'U7-Pro-Max (WiFi 7 / 2.5G)', role: 'ap', u: 0, ports: 1, maxSpeed: 2500, poeBudget: 0, poeDraw: 25, price: 279 }},
+      U7PROWALL: {{ cat: 'ap', label: 'U7-Pro-Wall (WiFi 7 / 2.5G)', role: 'ap', u: 0, ports: 1, maxSpeed: 2500, poeBudget: 0, poeDraw: 22, price: 199 }},
+      U7OUTDOOR: {{ cat: 'ap', label: 'U7-Outdoor (WiFi 7 / 2.5G)', role: 'ap', u: 0, ports: 1, maxSpeed: 2500, poeBudget: 0, poeDraw: 19, price: 199 }},
+      U6ENT: {{ cat: 'ap', label: 'U6-Enterprise (WiFi 6E / 2.5G)', role: 'ap', u: 0, ports: 1, maxSpeed: 2500, poeBudget: 0, poeDraw: 22, price: 279 }},
+      U6ENTIW: {{ cat: 'ap', label: 'U6-Enterprise-IW (WiFi 6E / 2.5G)', role: 'ap', u: 0, ports: 5, maxSpeed: 2500, poeBudget: 15, poeDraw: 21, price: 299 }},
+      U6PRO: {{ cat: 'ap', label: 'U6-Pro (WiFi 6 / 1G)', role: 'ap', u: 0, ports: 1, maxSpeed: 1000, poeBudget: 0, poeDraw: 13, price: 159 }},
+      U6LR: {{ cat: 'ap', label: 'U6-LR (WiFi 6 / 1G)', role: 'ap', u: 0, ports: 1, maxSpeed: 1000, poeBudget: 0, poeDraw: 18, price: 179 }},
+      U6LITE: {{ cat: 'ap', label: 'U6-Lite (WiFi 6 / 1G)', role: 'ap', u: 0, ports: 1, maxSpeed: 1000, poeBudget: 0, poeDraw: 12, price: 99 }},
+      U6PLUS: {{ cat: 'ap', label: 'U6+ (WiFi 6 / 1G)', role: 'ap', u: 0, ports: 1, maxSpeed: 1000, poeBudget: 0, poeDraw: 9, price: 129 }},
+      U6MESH: {{ cat: 'ap', label: 'U6-Mesh (WiFi 6 / 1G)', role: 'ap', u: 0, ports: 1, maxSpeed: 1000, poeBudget: 0, poeDraw: 11, price: 179 }},
+      U6IW: {{ cat: 'ap', label: 'U6-In-Wall (WiFi 6 / 1G)', role: 'ap', u: 0, ports: 5, maxSpeed: 1000, poeBudget: 15, poeDraw: 14, price: 179 }},
+      UAPACPRO: {{ cat: 'ap', label: 'UAP-AC-Pro (WiFi 5 / 1G)', role: 'ap', u: 0, ports: 2, maxSpeed: 1000, poeBudget: 0, poeDraw: 9, price: 149 }},
+      UAPACLITE: {{ cat: 'ap', label: 'UAP-AC-Lite (WiFi 5 / 1G)', role: 'ap', u: 0, ports: 1, maxSpeed: 1000, poeBudget: 0, poeDraw: 6, price: 89 }},
+      // Misc / Shadow Gateways / NVR / Power
+      SHADOWUDMPRO: {{ cat: 'misc', label: 'Shadow Gateway (UDM-Pro HA)', role: 'gateway', u: 1, ports: 11, maxSpeed: 10000, poeBudget: 0, price: 379 }},
+      SHADOWUDMPROMAX: {{ cat: 'misc', label: 'Shadow Gateway (UDM-Pro-Max HA)', role: 'gateway', u: 1, ports: 11, maxSpeed: 10000, poeBudget: 0, price: 599 }},
+      SHADOWEFG: {{ cat: 'misc', label: 'Shadow Gateway (EFG HA)', role: 'gateway', u: 1, ports: 6, maxSpeed: 25000, poeBudget: 0, price: 1999 }},
+      ULTEPRO: {{ cat: 'misc', label: 'U-LTE-Pro (Cellular Failover)', role: 'switch', u: 0, ports: 2, maxSpeed: 1000, poeBudget: 0, price: 299 }},
+      UNVR: {{ cat: 'misc', label: 'UniFi NVR (UNVR 4-Bay)', role: 'switch', u: 1, ports: 2, maxSpeed: 10000, poeBudget: 0, price: 299 }},
+      UNVRPRO: {{ cat: 'misc', label: 'UniFi NVR Pro (7-Bay)', role: 'switch', u: 2, ports: 2, maxSpeed: 10000, poeBudget: 0, price: 499 }},
+      UCKG2P: {{ cat: 'misc', label: 'Cloud Key Gen2+ (UCK-G2-Plus)', role: 'switch', u: 0, ports: 1, maxSpeed: 1000, poeBudget: 0, price: 199 }},
+      USPRPS: {{ cat: 'misc', label: 'USP-RPS (Redundant Power)', role: 'switch', u: 1, ports: 1, maxSpeed: 1000, poeBudget: 0, price: 399 }},
+      PATCH24: {{ cat: 'misc', label: '24-Port Rack Patch Panel', role: 'accessory', u: 1, ports: 24, maxSpeed: 10000, poeBudget: 0, price: 29 }},
+      UPS2U: {{ cat: 'misc', label: 'SmartPower UPS 2U', role: 'power', u: 2, ports: 0, maxSpeed: 1000, poeBudget: 0, price: 399 }},
     }};
 
     let designState = {{

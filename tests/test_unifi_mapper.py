@@ -144,8 +144,37 @@ class TestUniFiMapper(unittest.TestCase):
         self.assertEqual(rep["errors"], [])
 
         compat = check_compatibility(src, {"devices": [{"_id": "t1", "name": "Branch-UCG", "mac": "aa:bb:cc:00:00:01", "model": "UCGULTRA"}]}, device_map={"UDM-Pro-Core": "Branch-UCG"})
-        self.assertEqual(compat["status"], "compatible_with_warnings")
+        self.assertEqual(compat["status"], "incompatible")
         self.assertTrue(any("only has 5 ports" in w for w in compat["warnings"]))
+        self.assertTrue(any("hardware limit of 2500 Mbps" in b for b in compat["blocking_issues"]))
+
+    def test_hardware_limits_and_incompatible_blocking(self) -> None:
+        src = generate_demo_raw_data()
+        topo = TopologyAnalyzer(src).analyze()
+        gw = next(d for d in topo["devices"] if d["role"] == "gateway")
+        ap = next(d for d in topo["devices"] if d["role"] == "ap")
+        self.assertEqual(gw["hardware_limits"]["ids_ips_mbps"], 3500)
+        self.assertEqual(ap["hardware_limits"]["max_speed_mbps"], 1000)
+
+        # Mapping a switch onto an AP must be blocked as incompatible
+        bad_compat = check_compatibility(
+            src,
+            {"devices": [{"_id": "ap1", "name": "Target-AP", "mac": "aa:bb:cc:00:00:09", "model": "U6PRO", "type": "uap"}]},
+            device_map={"USW-Pro-24-PoE-Rack": "Target-AP"},
+        )
+        self.assertFalse(bad_compat["compatible"])
+        self.assertEqual(bad_compat["status"], "incompatible")
+
+        # StackProvisioner must refuse to apply switch overrides onto an AP
+        prov = StackProvisioner(
+            source_raw=src,
+            target_raw={"networks": [], "port_profiles": [], "wlans": [], "firewall_rules": [], "traffic_rules": [], "devices": [{"_id": "ap1", "name": "Target-AP", "mac": "aa:bb:cc:00:00:09", "model": "U6PRO", "type": "uap"}]},
+            device_map={"USW-Pro-24-PoE-Rack": "Target-AP"},
+            dry_run=True,
+            include_sections={"port_overrides"},
+        )
+        rep = prov.sync()
+        self.assertTrue(any("Blocked incompatible hardware mapping" in e for e in rep["errors"]))
 
 
 if __name__ == "__main__":

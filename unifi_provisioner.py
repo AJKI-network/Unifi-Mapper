@@ -36,35 +36,84 @@ READONLY_KEYS = {
     "setting_preference",
 }
 
-# Known UniFi hardware capability profiles for pre-flight compatibility checks
+# Known UniFi hardware capability & limit profiles for switches, routers/gateways, APs, and misc gear
 HARDWARE_CAPABILITY_PROFILES: Dict[str, Dict[str, Any]] = {
-    "UDMPRO": {"role": "gateway", "ports": 11, "poe": False, "sfp_plus": True, "wifi": False, "label": "UDM-Pro"},
-    "UDMPROMAX": {"role": "gateway", "ports": 11, "poe": False, "sfp_plus": True, "wifi": False, "label": "UDM-Pro-Max"},
-    "UDMSE": {"role": "gateway", "ports": 11, "poe": True, "sfp_plus": True, "wifi": False, "label": "UDM-SE"},
-    "UDM": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": True, "label": "UDM (Base)"},
-    "UDW": {"role": "gateway", "ports": 18, "poe": True, "sfp_plus": True, "wifi": True, "label": "UniFi Dream Wall"},
-    "UCGULTRA": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": False, "label": "UCG-Ultra"},
-    "UCGMAX": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": False, "label": "UCG-Max"},
-    "UCGFIBER": {"role": "gateway", "ports": 7, "poe": True, "sfp_plus": True, "wifi": False, "label": "UCG-Fiber"},
-    "UX": {"role": "gateway", "ports": 2, "poe": False, "sfp_plus": False, "wifi": True, "label": "UniFi Express"},
-    "UXGPRO": {"role": "gateway", "ports": 4, "poe": False, "sfp_plus": True, "wifi": False, "label": "UXG-Pro"},
-    "UXGMAX": {"role": "gateway", "ports": 5, "poe": False, "sfp_plus": False, "wifi": False, "label": "UXG-Max"},
-    "UXGLITE": {"role": "gateway", "ports": 2, "poe": False, "sfp_plus": False, "wifi": False, "label": "UXG-Lite"},
-    "USG": {"role": "gateway", "ports": 3, "poe": False, "sfp_plus": False, "wifi": False, "label": "USG-3P"},
-    "USGPRO4": {"role": "gateway", "ports": 4, "poe": False, "sfp_plus": False, "wifi": False, "label": "USG-Pro-4"},
-    "USL24P": {"role": "switch", "ports": 26, "poe": True, "sfp_plus": True, "label": "USW-Pro-24-PoE"},
-    "USL48P": {"role": "switch", "ports": 52, "poe": True, "sfp_plus": True, "label": "USW-Pro-48-PoE"},
-    "USL8LP": {"role": "switch", "ports": 10, "poe": True, "sfp_plus": True, "label": "USW-Enterprise-8-PoE"},
-    "US8P60": {"role": "switch", "ports": 8, "poe": True, "sfp_plus": False, "label": "US-8-60W"},
-    "USW16P": {"role": "switch", "ports": 18, "poe": True, "sfp_plus": False, "label": "USW-16-PoE"},
-    "USW24P": {"role": "switch", "ports": 26, "poe": True, "sfp_plus": False, "label": "USW-24-PoE"},
-    "USW24": {"role": "switch", "ports": 26, "poe": False, "sfp_plus": False, "label": "USW-24"},
-    "USWFLEXMINI": {"role": "switch", "ports": 5, "poe": False, "sfp_plus": False, "label": "USW-Flex-Mini"},
+    # Routers / Gateways
+    "UDMPRO": {"role": "gateway", "ports": 11, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 3500, "max_vlans": 255, "label": "UDM-Pro"},
+    "UDMPROMAX": {"role": "gateway", "ports": 11, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 5000, "max_vlans": 255, "label": "UDM-Pro-Max"},
+    "UDMSE": {"role": "gateway", "ports": 11, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 180, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 3500, "max_vlans": 255, "label": "UDM-SE"},
+    "UDM": {"role": "gateway", "ports": 5, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "ids_ips_mbps": 850, "max_vlans": 64, "label": "UDM (Base)"},
+    "UDR": {"role": "gateway", "ports": 5, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 32, "sfp_plus": False, "wifi": True, "ids_ips_mbps": 700, "max_vlans": 64, "label": "UniFi Dream Router"},
+    "UDW": {"role": "gateway", "ports": 18, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 420, "sfp_plus": True, "wifi": True, "ids_ips_mbps": 3500, "max_vlans": 255, "label": "UniFi Dream Wall"},
+    "UCGULTRA": {"role": "gateway", "ports": 5, "max_speed_mbps": 2500, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "ids_ips_mbps": 1000, "max_vlans": 64, "label": "UCG-Ultra"},
+    "UCGMAX": {"role": "gateway", "ports": 5, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "ids_ips_mbps": 1500, "max_vlans": 64, "label": "UCG-Max"},
+    "UCGFIBER": {"role": "gateway", "ports": 7, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 30, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 5000, "max_vlans": 255, "label": "UCG-Fiber"},
+    "UX": {"role": "gateway", "ports": 2, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "ids_ips_mbps": 1000, "max_vlans": 64, "label": "UniFi Express"},
+    "UXGPRO": {"role": "gateway", "ports": 4, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 3500, "max_vlans": 255, "label": "UXG-Pro"},
+    "UXGMAX": {"role": "gateway", "ports": 5, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "ids_ips_mbps": 1500, "max_vlans": 64, "label": "UXG-Max"},
+    "UXGLITE": {"role": "gateway", "ports": 2, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "ids_ips_mbps": 1000, "max_vlans": 64, "label": "UXG-Lite"},
+    "UXGENT": {"role": "gateway", "ports": 4, "max_speed_mbps": 25000, "lan_max_mbps": 25000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 12500, "max_vlans": 255, "label": "UXG-Enterprise"},
+    "EFG": {"role": "gateway", "ports": 6, "max_speed_mbps": 25000, "lan_max_mbps": 25000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 12500, "max_vlans": 255, "label": "Enterprise Fortress Gateway (EFG)"},
+    "USG": {"role": "gateway", "ports": 3, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "ids_ips_mbps": 85, "max_vlans": 64, "label": "USG-3P"},
+    "USGPRO4": {"role": "gateway", "ports": 4, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "ids_ips_mbps": 250, "max_vlans": 64, "label": "USG-Pro-4"},
+    # Switches
+    "USWFLEXMINI": {"role": "switch", "ports": 5, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "max_vlans": 64, "label": "USW-Flex-Mini"},
+    "USWFLEXMINI25G": {"role": "switch", "ports": 5, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "max_vlans": 64, "label": "USW-Flex-Mini-2.5G"},
+    "USWFLEX": {"role": "switch", "ports": 5, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 46, "sfp_plus": False, "max_vlans": 64, "label": "USW-Flex"},
+    "USWFLEX25G8P": {"role": "switch", "ports": 9, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 196, "sfp_plus": True, "max_vlans": 64, "label": "USW-Flex-2.5G-8-PoE"},
+    "USWULTRA": {"role": "switch", "ports": 8, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 202, "sfp_plus": False, "max_vlans": 64, "label": "USW-Ultra"},
+    "USWLITE8P": {"role": "switch", "ports": 8, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 52, "sfp_plus": False, "max_vlans": 64, "label": "USW-Lite-8-PoE"},
+    "USWLITE16P": {"role": "switch", "ports": 16, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 45, "sfp_plus": False, "max_vlans": 64, "label": "USW-Lite-16-PoE"},
+    "US8P60": {"role": "switch", "ports": 8, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 42, "sfp_plus": False, "max_vlans": 64, "label": "US-8-60W"},
+    "USW16P": {"role": "switch", "ports": 18, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 42, "sfp_plus": False, "max_vlans": 64, "label": "USW-16-PoE"},
+    "USW24": {"role": "switch", "ports": 26, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "max_vlans": 64, "label": "USW-24"},
+    "USW24P": {"role": "switch", "ports": 26, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 95, "sfp_plus": False, "max_vlans": 64, "label": "USW-24-PoE"},
+    "USW48": {"role": "switch", "ports": 52, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "max_vlans": 64, "label": "USW-48"},
+    "USW48P": {"role": "switch", "ports": 52, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 195, "sfp_plus": False, "max_vlans": 64, "label": "USW-48-PoE"},
+    "USWPRO8P": {"role": "switch", "ports": 10, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 120, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-8-PoE"},
+    "USWPRO24": {"role": "switch", "ports": 26, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-24"},
+    "USL24P": {"role": "switch", "ports": 26, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 400, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-24-PoE"},
+    "USL48P": {"role": "switch", "ports": 52, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 600, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-48-PoE"},
+    "USWPROMAX16": {"role": "switch", "ports": 18, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-Max-16"},
+    "USWPROMAX16P": {"role": "switch", "ports": 18, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 180, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-Max-16-PoE"},
+    "USWPROMAX24": {"role": "switch", "ports": 26, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-Max-24"},
+    "USWPROMAX24P": {"role": "switch", "ports": 26, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 400, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-Max-24-PoE"},
+    "USWPROMAX48P": {"role": "switch", "ports": 52, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 720, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-Max-48-PoE"},
+    "USL8LP": {"role": "switch", "ports": 10, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 120, "sfp_plus": True, "max_vlans": 255, "label": "USW-Enterprise-8-PoE"},
+    "USWENT24P": {"role": "switch", "ports": 26, "max_speed_mbps": 10000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 400, "sfp_plus": True, "max_vlans": 255, "label": "USW-Enterprise-24-PoE"},
+    "USWENT48P": {"role": "switch", "ports": 52, "max_speed_mbps": 25000, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 720, "sfp_plus": True, "max_vlans": 255, "label": "USW-Enterprise-48-PoE"},
+    "USWAGG": {"role": "switch", "ports": 8, "max_speed_mbps": 10000, "lan_max_mbps": 10000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "max_vlans": 255, "label": "USW-Aggregation"},
+    "USWPROAGG": {"role": "switch", "ports": 32, "max_speed_mbps": 25000, "lan_max_mbps": 10000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "max_vlans": 255, "label": "USW-Pro-Aggregation"},
+    "USWENTXG24": {"role": "switch", "ports": 26, "max_speed_mbps": 25000, "lan_max_mbps": 10000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "max_vlans": 255, "label": "USW-EnterpriseXG-24"},
+    # Access Points
+    "U7PRO": {"role": "ap", "ports": 1, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U7-Pro"},
+    "U7PROMAX": {"role": "ap", "ports": 1, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U7-Pro-Max"},
+    "U7PROWALL": {"role": "ap", "ports": 1, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U7-Pro-Wall"},
+    "U7OUTDOOR": {"role": "ap", "ports": 1, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U7-Outdoor"},
+    "U6ENT": {"role": "ap", "ports": 1, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6-Enterprise"},
+    "U6ENTIW": {"role": "ap", "ports": 5, "max_speed_mbps": 2500, "lan_max_mbps": 2500, "poe": True, "poe_budget_w": 15, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6-Enterprise-IW"},
+    "U6PRO": {"role": "ap", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6-Pro"},
+    "U6LR": {"role": "ap", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6-LR"},
+    "U6LITE": {"role": "ap", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6-Lite"},
+    "U6PLUS": {"role": "ap", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6+"},
+    "U6MESH": {"role": "ap", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6-Mesh"},
+    "U6IW": {"role": "ap", "ports": 5, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": True, "poe_budget_w": 15, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "U6-In-Wall"},
+    "UAPACPRO": {"role": "ap", "ports": 2, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "UAP-AC-Pro"},
+    "UAPACLITE": {"role": "ap", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": True, "max_vlans": 64, "label": "UAP-AC-Lite"},
+    # Misc / Shadow Gateways / NVR / Power
+    "SHADOWUDMPRO": {"role": "gateway", "ports": 11, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 3500, "max_vlans": 255, "label": "Shadow Gateway (UDM-Pro HA)"},
+    "SHADOWUDMPROMAX": {"role": "gateway", "ports": 11, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 5000, "max_vlans": 255, "label": "Shadow Gateway (UDM-Pro-Max HA)"},
+    "SHADOWEFG": {"role": "gateway", "ports": 6, "max_speed_mbps": 25000, "lan_max_mbps": 25000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "ids_ips_mbps": 12500, "max_vlans": 255, "label": "Shadow Gateway (EFG HA)"},
+    "ULTEPRO": {"role": "misc", "ports": 2, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "max_vlans": 64, "label": "U-LTE-Pro Cellular Failover"},
+    "UNVR": {"role": "misc", "ports": 2, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "max_vlans": 64, "label": "UniFi NVR (UNVR)"},
+    "UNVRPRO": {"role": "misc", "ports": 2, "max_speed_mbps": 10000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": True, "wifi": False, "max_vlans": 64, "label": "UniFi NVR Pro (UNVR-Pro)"},
+    "UCKG2P": {"role": "misc", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "max_vlans": 64, "label": "Cloud Key Gen2+"},
+    "USPRPS": {"role": "misc", "ports": 1, "max_speed_mbps": 1000, "lan_max_mbps": 1000, "poe": False, "poe_budget_w": 0, "sfp_plus": False, "wifi": False, "max_vlans": 64, "label": "USP-RPS Redundant Power"},
 }
 
 
 def _infer_device_capabilities(dev: Dict[str, Any]) -> Dict[str, Any]:
-    """Infers port count, PoE, SFP+, and role from known model table or live port_table."""
+    """Infers port count, hardware speed limits, PoE, SFP+, and role from model table or live port_table."""
     model = (dev.get("model") or "").upper().replace("-", "")
     prof = HARDWARE_CAPABILITY_PROFILES.get(model, {})
     port_table = dev.get("port_table") or []
@@ -81,9 +130,14 @@ def _infer_device_capabilities(dev: Dict[str, Any]) -> Dict[str, Any]:
             for p in port_table
         )
 
+    table_max_speed = max((int(p.get("max_speed") or p.get("speed") or 0) for p in port_table), default=0)
+    max_speed_mbps = int(prof.get("max_speed_mbps") or table_max_speed or (10000 if has_sfp else 1000))
+
     role = prof.get("role") or dev.get("type") or "device"
     if model.startswith(("UDM", "UCG", "UXG", "USG", "UDW", "UX")):
         role = "gateway"
+    elif model.startswith(("U6", "U7", "UAP")):
+        role = "ap"
     elif dev.get("type") in ("udm", "ugw", "uxg"):
         role = "gateway"
     elif dev.get("type") == "usw":
@@ -96,8 +150,13 @@ def _infer_device_capabilities(dev: Dict[str, Any]) -> Dict[str, Any]:
         "label": prof.get("label") or dev.get("model") or "Unknown",
         "role": role,
         "ports": port_count,
+        "max_speed_mbps": max_speed_mbps,
+        "lan_max_mbps": int(prof.get("lan_max_mbps") or max_speed_mbps),
         "poe": bool(has_poe),
+        "poe_budget_w": int(prof.get("poe_budget_w") or 0),
         "sfp_plus": bool(has_sfp),
+        "ids_ips_mbps": int(prof.get("ids_ips_mbps") or 0),
+        "max_vlans": int(prof.get("max_vlans") or 64),
     }
 
 
@@ -532,17 +591,42 @@ class StackProvisioner:
                 continue
 
             tgt_label = tgt_dev.get("name") or tgt_dev.get("mac") or tgt_dev["_id"]
+            sc = _infer_device_capabilities(src_dev)
+            tc = _infer_device_capabilities(tgt_dev)
+            if sc["role"] != tc["role"]:
+                stats["skipped"].append(src_label)
+                self.report["errors"].append(
+                    f"Blocked incompatible hardware mapping: '{src_label}' ({sc['role']}) "
+                    f"cannot be applied to '{tgt_label}' ({tc['role']})."
+                )
+                continue
+
+            filtered_overrides: List[Dict[str, Any]] = []
+            for ov in overrides:
+                pidx = int(ov.get("port_idx") or 0)
+                if tc["ports"] > 0 and pidx > tc["ports"]:
+                    self.report["warnings"].append(
+                        f"Skipped port #{pidx} on '{tgt_label}' ({tc['label']}): exceeds hardware port limit ({tc['ports']})."
+                    )
+                    continue
+                if ov.get("poe_mode") not in (None, "", "off") and not tc["poe"]:
+                    ov = {**ov, "poe_mode": "off"}
+                    self.report["warnings"].append(
+                        f"Stripped PoE on port #{pidx} for '{tgt_label}' ({tc['label']}): target does not support PoE."
+                    )
+                filtered_overrides.append(ov)
+
             self.report["device_matches"].append(
                 {
                     "source": src_label,
                     "target": tgt_label,
                     "method": match_reason,
-                    "ports": len(overrides),
+                    "ports": len(filtered_overrides),
                 }
             )
 
             remapped_overrides: List[Dict[str, Any]] = []
-            for ov in overrides:
+            for ov in filtered_overrides:
                 ov_copy = copy.deepcopy(ov)
                 if ov_copy.get("portconf_id"):
                     ov_copy["portconf_id"] = _remap_id(ov_copy["portconf_id"], prof_map)
@@ -976,8 +1060,17 @@ def check_compatibility(
 
         dev_status = "ok"
         notes: List[str] = []
+        if sc["role"] != tc["role"]:
+            dev_status = "error"
+            note = (
+                f"Incompatible hardware role: '{src_name}' ({sc['label']}, {sc['role']}) "
+                f"cannot be mapped onto '{tgt_dev.get('name', '?')}' ({tc['label']}, {tc['role']})."
+            )
+            notes.append(note)
+            blocking_issues.append(note)
+
         if tc["ports"] > 0 and max_port_idx > tc["ports"]:
-            dev_status = "warning"
+            dev_status = "warning" if dev_status != "error" else "error"
             note = (
                 f"Source '{src_name}' ({sc['label']}) references port #{max_port_idx}, "
                 f"but target '{tgt_dev.get('name', '?')}' ({tc['label']}) only has {tc['ports']} ports."
@@ -985,8 +1078,18 @@ def check_compatibility(
             notes.append(note)
             warnings.append(note)
 
+        max_req_speed = max((int(p.get("speed") or 0) for p in overrides), default=0)
+        if tc["max_speed_mbps"] > 0 and max_req_speed > tc["max_speed_mbps"]:
+            dev_status = "error"
+            note = (
+                f"Speed limit exceeded: '{src_name}' uses {max_req_speed} Mbps, "
+                f"exceeding '{tgt_dev.get('name', '?')}' ({tc['label']}) hardware limit of {tc['max_speed_mbps']} Mbps."
+            )
+            notes.append(note)
+            blocking_issues.append(note)
+
         if uses_poe and not tc["poe"]:
-            dev_status = "warning"
+            dev_status = "warning" if dev_status != "error" else "error"
             note = (
                 f"Source '{src_name}' uses PoE port settings, but target '{tgt_dev.get('name', '?')}' "
                 f"({tc['label']}) does not support PoE."
@@ -995,7 +1098,7 @@ def check_compatibility(
             warnings.append(note)
 
         if sc["sfp_plus"] and not tc["sfp_plus"]:
-            dev_status = "warning"
+            dev_status = "warning" if dev_status != "error" else "error"
             note = (
                 f"Source '{src_name}' ({sc['label']}) has SFP+ 10G ports, while target "
                 f"'{tgt_dev.get('name', '?')}' ({tc['label']}) lacks SFP+ ports."
